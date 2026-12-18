@@ -60,7 +60,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: copy-universal-apple-darwin
+          cache-on-failure: true
       - name: Build desktop installer (ad-hoc signing)
+        id: build
         env:
           APPLE_SIGNING_IDENTITY: '-'
         working-directory: apps/readest-app
@@ -79,9 +81,10 @@ jobs:
           binary="$app/Contents/MacOS/readest"
           test -x "$binary"
           lipo -archs "$binary"
-          lipo -verify_arch x86_64 arm64 "$binary"
+          lipo "$binary" -verify_arch x86_64 arm64
           codesign --verify --deep --strict "$app"
       - name: Upload actual installer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: Readest-Copy-macOS-universal
