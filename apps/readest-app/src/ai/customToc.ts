@@ -22,7 +22,7 @@ const safeEscape = (value: string): string => value.replace(/["\\]/gu, '\\$&');
 const makeTitleRegex = (pattern: string): RegExp | null => {
   try {
     return new RegExp(pattern, 'gu');
-  } catch (err) {
+  } catch {
     return null;
   }
 };

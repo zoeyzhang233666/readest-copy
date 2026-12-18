@@ -3,13 +3,15 @@ import { useBookData } from '@/store/bookDataStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { writeTextToClipboard } from '@/utils/clipboard';
 import { eventDispatcher } from '@/utils/event';
-import {
-  extractBookChapters,
-  getFullBookText,
-  type BookText,
-} from './bookAdapter';
+import { extractBookChapters, getFullBookText, type BookText } from './bookAdapter';
 import { reSplitChapters, validateCustomChapterRegex, type CustomChapter } from './customToc';
-import { computeBatchWindow, nextBatch, previousBatch, batchIndices, batchDisplayRange } from './batch';
+import {
+  computeBatchWindow,
+  nextBatch,
+  previousBatch,
+  batchIndices,
+  batchDisplayRange,
+} from './batch';
 import { formatChapterRange, parseChapterRange } from './chapterRange';
 import { assembleCopyText, type ChapterBlock } from './promptTemplate';
 import { computeCopyStats, type CopyStats } from './stats';
@@ -181,16 +183,13 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
     if (saved.nextBatchStart !== undefined) setBatchStart(saved.nextBatchStart);
   }, [bookHash]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mutateProgress = useCallback(
-    (fn: (data: DissectProgressData) => DissectProgressData) => {
-      setProgress((current) => {
-        const next = fn(current);
-        saveProgress(progressStorage, next);
-        return next;
-      });
-    },
-    [],
-  );
+  const mutateProgress = useCallback((fn: (data: DissectProgressData) => DissectProgressData) => {
+    setProgress((current) => {
+      const next = fn(current);
+      saveProgress(progressStorage, next);
+      return next;
+    });
+  }, []);
 
   const saveBatchSettings = useCallback(
     (size: number, start: number, lastRange?: string) => {
@@ -251,7 +250,11 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
     let bestIndex = -1;
     chapters.forEach((chapter, index) => {
       const sectionIndex = sectionIndexOfChapter(chapter.href);
-      if (sectionIndex >= 0 && sectionIndex <= Math.max(0, currentIndex) && sectionIndex > bestIndex) {
+      if (
+        sectionIndex >= 0 &&
+        sectionIndex <= Math.max(0, currentIndex) &&
+        sectionIndex > bestIndex
+      ) {
         best = index;
         bestIndex = sectionIndex;
       }
@@ -260,13 +263,20 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
   }, [bookDoc, chapters, currentProgress?.sectionHref, sectionIndexOfChapter]);
 
   const batchWindow = useMemo(
-    () => computeBatchWindow({ currentStart: batchStart, batchSize, totalCount: activeChapters.length }),
+    () =>
+      computeBatchWindow({
+        currentStart: batchStart,
+        batchSize,
+        totalCount: activeChapters.length,
+      }),
     [batchStart, batchSize, activeChapters.length],
   );
   const batchRange = useMemo(() => batchDisplayRange(batchWindow), [batchWindow]);
   const nextBatchRange = useMemo(
     () =>
-      batchDisplayRange(nextBatch({ currentStart: batchStart, batchSize, totalCount: activeChapters.length })),
+      batchDisplayRange(
+        nextBatch({ currentStart: batchStart, batchSize, totalCount: activeChapters.length }),
+      ),
     [batchStart, batchSize, activeChapters.length],
   );
 
@@ -305,19 +315,16 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
     setSelected(unique);
   }, []);
 
-  const toggleChapter = useCallback(
-    (index: number, additive: boolean) => {
-      setSelected((current) => {
-        if (additive) {
-          return current.includes(index)
-            ? current.filter((i) => i !== index)
-            : [...current, index].sort((a, b) => a - b);
-        }
-        return current.includes(index) && current.length === 1 ? [] : [index];
-      });
-    },
-    [],
-  );
+  const toggleChapter = useCallback((index: number, additive: boolean) => {
+    setSelected((current) => {
+      if (additive) {
+        return current.includes(index)
+          ? current.filter((i) => i !== index)
+          : [...current, index].sort((a, b) => a - b);
+      }
+      return current.includes(index) && current.length === 1 ? [] : [index];
+    });
+  }, []);
 
   const selectAll = useCallback(() => {
     setSelected(activeChapters.map((_, index) => index));
@@ -341,13 +348,21 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
 
   // --- batch actions ---
   const goPrevBatch = useCallback(() => {
-    const window = previousBatch({ currentStart: batchStart, batchSize, totalCount: activeChapters.length });
+    const window = previousBatch({
+      currentStart: batchStart,
+      batchSize,
+      totalCount: activeChapters.length,
+    });
     setBatchStart(window.start);
     saveBatchSettings(batchSize, window.start);
   }, [batchStart, batchSize, activeChapters.length, saveBatchSettings]);
 
   const goNextBatch = useCallback(() => {
-    const window = nextBatch({ currentStart: batchStart, batchSize, totalCount: activeChapters.length });
+    const window = nextBatch({
+      currentStart: batchStart,
+      batchSize,
+      totalCount: activeChapters.length,
+    });
     setBatchStart(window.start);
     saveBatchSettings(batchSize, window.start);
   }, [batchStart, batchSize, activeChapters.length, saveBatchSettings]);
@@ -380,7 +395,16 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
       }
       return ok;
     },
-    [activeChapters, includePrompt, promptBody, bookName, includeTitles, format, bookHash, mutateProgress],
+    [
+      activeChapters,
+      includePrompt,
+      promptBody,
+      bookName,
+      includeTitles,
+      format,
+      bookHash,
+      mutateProgress,
+    ],
   );
 
   const copySelected = useCallback(async () => {
@@ -401,16 +425,32 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
     const current = batchIndices(batchWindow);
     const ok = await doCopy(current, batchRange);
     if (!ok) return;
-    const next = nextBatch({ currentStart: batchStart, batchSize, totalCount: activeChapters.length });
+    const next = nextBatch({
+      currentStart: batchStart,
+      batchSize,
+      totalCount: activeChapters.length,
+    });
     setBatchStart(next.start);
     saveBatchSettings(batchSize, next.start, batchRange);
-  }, [doCopy, batchWindow, batchRange, batchStart, batchSize, activeChapters.length, saveBatchSettings]);
+  }, [
+    doCopy,
+    batchWindow,
+    batchRange,
+    batchStart,
+    batchSize,
+    activeChapters.length,
+    saveBatchSettings,
+  ]);
 
   const setBatchSizeAndPersist = useCallback(
     (size: number) => {
       const clamped = Math.max(1, Math.floor(size) || 1);
       setBatchSize(clamped);
-      const window = computeBatchWindow({ currentStart: batchStart, batchSize: clamped, totalCount: activeChapters.length });
+      const window = computeBatchWindow({
+        currentStart: batchStart,
+        batchSize: clamped,
+        totalCount: activeChapters.length,
+      });
       saveBatchSettings(clamped, window.start);
     },
     [batchStart, activeChapters.length, saveBatchSettings],
@@ -454,7 +494,9 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
         return;
       }
       const customChapters: CustomChapter[] = result.chapters;
-      setChapters(customChapters.map((chapter) => ({ title: chapter.title, content: chapter.content })));
+      setChapters(
+        customChapters.map((chapter) => ({ title: chapter.title, content: chapter.content })),
+      );
       setCustomMode(true);
       setCustomPattern(pattern);
       setSelected([]);

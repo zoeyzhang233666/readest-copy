@@ -126,8 +126,7 @@ export const updatePrompt = (
 
 export const deletePrompt = (library: PromptLibraryData, id: string): PromptLibraryData => {
   const items = library.items.filter((item) => item.id !== id);
-  const defaultPromptId =
-    library.defaultPromptId === id ? undefined : library.defaultPromptId;
+  const defaultPromptId = library.defaultPromptId === id ? undefined : library.defaultPromptId;
   return { ...library, items, defaultPromptId };
 };
 

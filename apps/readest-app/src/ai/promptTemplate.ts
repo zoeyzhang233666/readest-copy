@@ -39,10 +39,7 @@ export interface AssembleOptions {
 
 const VARIABLE_PATTERN = /\{\{\s*(book_name|chapter_range|chapter_count|content)\s*\}\}/gu;
 
-export const renderPromptTemplate = (
-  template: string,
-  context: PromptTemplateContext,
-): string => {
+export const renderPromptTemplate = (template: string, context: PromptTemplateContext): string => {
   if (!template) return '';
   return template.replace(VARIABLE_PATTERN, (_match, name: keyof PromptTemplateContext) => {
     const value = context[name];

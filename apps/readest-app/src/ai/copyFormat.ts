@@ -74,7 +74,10 @@ export const domToPlainText = (root: Node, includeRoot = true): string => {
   let current = '';
 
   const flush = () => {
-    const text = current.replace(/[ \t ]+/gu, ' ').replace(/\n+/gu, ' ').trim();
+    const text = current
+      .replace(/[ \t ]+/gu, ' ')
+      .replace(/\n+/gu, ' ')
+      .trim();
     if (text) paragraphs.push(text);
     current = '';
   };

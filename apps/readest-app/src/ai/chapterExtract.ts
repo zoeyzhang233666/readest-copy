@@ -114,8 +114,10 @@ const safeDecodeURI = (value: string): string => {
 
 const cssEscape = (value: string): string => {
   try {
-    return (globalThis as { CSS?: { escape(value: string): string } }).CSS?.escape(value) ??
-      value.replace(/["\\]/gu, '\\$&');
+    return (
+      (globalThis as { CSS?: { escape(value: string): string } }).CSS?.escape(value) ??
+      value.replace(/["\\]/gu, '\\$&')
+    );
   } catch {
     return value.replace(/["\\]/gu, '\\$&');
   }

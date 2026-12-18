@@ -29,7 +29,9 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
   const [formError, setFormError] = useState<string | null>(null);
 
   const items = useMemo(() => {
-    const filtered = library.filter(query).filter((item) => !category || item.category === category);
+    const filtered = library
+      .filter(query)
+      .filter((item) => !category || item.category === category);
     return filtered;
   }, [library, query, category]);
 
@@ -50,7 +52,11 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
       return;
     }
     if (form.id) {
-      library.editPrompt(form.id, { name: form.name, category: form.category, content: form.content });
+      library.editPrompt(form.id, {
+        name: form.name,
+        category: form.category,
+        content: form.content,
+      });
     } else {
       library.createPrompt({ name: form.name, category: form.category, content: form.content });
     }
@@ -83,14 +89,21 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
   };
 
   return (
-    <div className='fixed inset-0 z-[120] flex items-center justify-center bg-black/40' onClick={onClose}>
+    <div
+      className='fixed inset-0 z-[120] flex items-center justify-center bg-black/40'
+      onClick={onClose}
+    >
       <div
         className='bg-base-100 border-base-300/50 flex h-[min(620px,86vh)] w-[min(720px,94vw)] flex-col rounded-2xl border shadow-2xl'
         onClick={(e) => e.stopPropagation()}
       >
         <div className='border-base-300/50 flex items-center justify-between border-b px-5 py-3'>
           <h3 className='text-base font-semibold'>{_('提示词库')}</h3>
-          <button className='btn btn-ghost h-8 min-h-8 w-8 p-0' onClick={onClose} aria-label={_('关闭')}>
+          <button
+            className='btn btn-ghost h-8 min-h-8 w-8 p-0'
+            onClick={onClose}
+            aria-label={_('关闭')}
+          >
             <AiOutlineClose size={18} />
           </button>
         </div>
@@ -120,7 +133,9 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
             </div>
             <div className='min-h-0 flex-1 overflow-y-auto px-2 py-2'>
               {items.length === 0 && (
-                <div className='text-base-content/50 px-3 py-6 text-center text-sm'>{_('暂无提示词')}</div>
+                <div className='text-base-content/50 px-3 py-6 text-center text-sm'>
+                  {_('暂无提示词')}
+                </div>
               )}
               {items.map((item) => (
                 <div
@@ -144,7 +159,9 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
                   </button>
                   <div className='min-w-0 flex-1'>
                     <div className='truncate text-sm font-medium'>{item.name}</div>
-                    <div className='text-base-content/50 truncate text-xs'>{item.category || '未分类'}</div>
+                    <div className='text-base-content/50 truncate text-xs'>
+                      {item.category || '未分类'}
+                    </div>
                   </div>
                   {library.library.defaultPromptId === item.id && (
                     <span className='text-primary shrink-0 text-[10px]'>{_('默认')}</span>
@@ -193,7 +210,9 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
             <textarea
               value={form.content}
               onChange={(e) => setForm({ ...form, content: e.target.value })}
-              placeholder={_('提示词正文，支持 {{book_name}}、{{chapter_range}}、{{chapter_count}}、{{content}}')}
+              placeholder={_(
+                '提示词正文，支持 {{book_name}}、{{chapter_range}}、{{chapter_count}}、{{content}}',
+              )}
               className='textarea textarea-bordered min-h-0 flex-1 resize-none text-sm leading-relaxed'
             />
             {formError && <div className='text-error mt-1 text-xs'>{formError}</div>}
@@ -203,13 +222,17 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
               </button>
               {form.id && (
                 <>
-                  <button className='btn btn-outline btn-sm' onClick={() => library.duplicatePromptById(form.id!)}>
+                  <button
+                    className='btn btn-outline btn-sm'
+                    onClick={() => library.duplicatePromptById(form.id!)}
+                  >
                     {_('复制')}
                   </button>
                   <button
                     className='btn btn-outline btn-sm'
                     onClick={() => {
-                      if (library.library.defaultPromptId === form.id) library.makeDefault(undefined);
+                      if (library.library.defaultPromptId === form.id)
+                        library.makeDefault(undefined);
                       else library.makeDefault(form.id);
                     }}
                   >

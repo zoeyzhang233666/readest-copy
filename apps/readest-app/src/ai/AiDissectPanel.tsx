@@ -37,7 +37,7 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
     batchSize,
     includePrompt,
     promptId,
-    promptBody,
+
     includeTitles,
     format,
     customMode,
@@ -148,7 +148,9 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
       </div>
 
       {loading && (
-        <div className='text-base-content/60 px-4 py-8 text-center text-sm'>{_('正在提取章节正文…')}</div>
+        <div className='text-base-content/60 px-4 py-8 text-center text-sm'>
+          {_('正在提取章节正文…')}
+        </div>
       )}
 
       {!loading && error && (
@@ -201,7 +203,9 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
               >
                 <AiOutlineLeft size={14} />
               </button>
-              <span className='text-base-content/80 min-w-16 text-center text-xs'>{batchRange}</span>
+              <span className='text-base-content/80 min-w-16 text-center text-xs'>
+                {batchRange}
+              </span>
               <button
                 className='btn btn-ghost btn-sm h-8 min-h-8 px-2'
                 onClick={actions.goNextBatch}
@@ -234,10 +238,16 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
             <button className='btn btn-ghost btn-sm h-8 min-h-8 px-2' onClick={actions.selectAll}>
               {_('全选')}
             </button>
-            <button className='btn btn-ghost btn-sm h-8 min-h-8 px-2' onClick={actions.clearSelection}>
+            <button
+              className='btn btn-ghost btn-sm h-8 min-h-8 px-2'
+              onClick={actions.clearSelection}
+            >
               {_('清空')}
             </button>
-            <button className='btn btn-ghost btn-sm h-8 min-h-8 px-2' onClick={actions.invertSelection}>
+            <button
+              className='btn btn-ghost btn-sm h-8 min-h-8 px-2'
+              onClick={actions.invertSelection}
+            >
               {_('反选')}
             </button>
           </div>
@@ -279,7 +289,9 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
                       {chapter.title || `${_('第 {{n}} 章', { n: index + 1 })}`}
                     </span>
                     {isCopied && (
-                      <span className='text-base-content/30 shrink-0 text-[10px]'>{_('已复制')}</span>
+                      <span className='text-base-content/30 shrink-0 text-[10px]'>
+                        {_('已复制')}
+                      </span>
                     )}
                     {isAnalyzed && (
                       <span className='text-success shrink-0 text-[10px]'>{_('已分析')}</span>
@@ -408,10 +420,16 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
               <AiOutlineRight size={14} />
               {_('复制并进入下一批')}
             </button>
-            <button className='btn btn-outline btn-sm' onClick={() => actions.markAnalyzedSelected(true)}>
+            <button
+              className='btn btn-outline btn-sm'
+              onClick={() => actions.markAnalyzedSelected(true)}
+            >
               {_('标记分析完成')}
             </button>
-            <button className='btn btn-outline btn-sm' onClick={() => actions.markAnalyzedSelected(false)}>
+            <button
+              className='btn btn-outline btn-sm'
+              onClick={() => actions.markAnalyzedSelected(false)}
+            >
               {_('取消分析标记')}
             </button>
             <button className='btn btn-ghost btn-sm col-span-2' onClick={actions.resetProgress}>

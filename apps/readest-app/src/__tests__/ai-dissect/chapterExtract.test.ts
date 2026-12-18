@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  extractChapters,
-  extractSectionRange,
-  type BookDocLike,
-} from '@/ai/chapterExtract';
+import { extractChapters, extractSectionRange, type BookDocLike } from '@/ai/chapterExtract';
 import { domToPlainText, htmlToPlainText } from '@/ai/copyFormat';
 
 interface FakeSection {

@@ -34,7 +34,16 @@ const AiDissectToggler: React.FC<AiDissectTogglerProps> = ({ bookKey }) => {
       setAiPanelBookKey(bookKey);
       setAiPanelVisible(true);
     }
-  }, [appService?.isMobile, isActive, setHoveredBookKey, sideBarBookKey, bookKey, setSideBarBookKey, setAiPanelBookKey, setAiPanelVisible]);
+  }, [
+    appService?.isMobile,
+    isActive,
+    setHoveredBookKey,
+    sideBarBookKey,
+    bookKey,
+    setSideBarBookKey,
+    setAiPanelBookKey,
+    setAiPanelVisible,
+  ]);
 
   useShortcuts(
     {
@@ -49,10 +58,7 @@ const AiDissectToggler: React.FC<AiDissectTogglerProps> = ({ bookKey }) => {
   return (
     <Button
       icon={
-        <BsMagic
-          size={iconSize18}
-          className={isActive ? 'text-primary' : 'text-base-content'}
-        />
+        <BsMagic size={iconSize18} className={isActive ? 'text-primary' : 'text-base-content'} />
       }
       onClick={handleToggle}
       label={_('AI 拆书')}

@@ -43,7 +43,12 @@ export const loadProgress = (storage: KeyValueStorage): DissectProgressData => {
     const raw = storage.getItem(PROGRESS_STORAGE_KEY);
     if (!raw) return emptyProgress();
     const parsed = JSON.parse(raw) as Partial<DissectProgressData>;
-    if (!parsed || parsed.version !== 1 || typeof parsed.books !== 'object' || parsed.books === null) {
+    if (
+      !parsed ||
+      parsed.version !== 1 ||
+      typeof parsed.books !== 'object' ||
+      parsed.books === null
+    ) {
       return emptyProgress();
     }
     const books: Record<string, BookDissectProgress> = {};
@@ -54,9 +59,7 @@ export const loadProgress = (storage: KeyValueStorage): DissectProgressData => {
         analyzed: sanitizeIndices(entry.analyzed),
         lastRange: typeof entry.lastRange === 'string' ? entry.lastRange : undefined,
         batchSize:
-          typeof entry.batchSize === 'number' && entry.batchSize > 0
-            ? entry.batchSize
-            : undefined,
+          typeof entry.batchSize === 'number' && entry.batchSize > 0 ? entry.batchSize : undefined,
         nextBatchStart:
           typeof entry.nextBatchStart === 'number' && entry.nextBatchStart >= 0
             ? entry.nextBatchStart
@@ -80,10 +83,8 @@ export const saveProgress = (storage: KeyValueStorage, data: DissectProgressData
   storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(data));
 };
 
-export const getBookProgress = (
-  data: DissectProgressData,
-  bookHash: string,
-): BookDissectProgress => data.books[bookHash] ?? { copied: [], analyzed: [] };
+export const getBookProgress = (data: DissectProgressData, bookHash: string): BookDissectProgress =>
+  data.books[bookHash] ?? { copied: [], analyzed: [] };
 
 export const upsertBookProgress = (
   data: DissectProgressData,
@@ -170,9 +171,10 @@ export const computeProgressStats = (
     analyzedCount: validAnalyzed,
     percent,
     lastRange: progress.lastRange,
-    nextRange: progress.nextBatchStart !== undefined && progress.batchSize
-      ? describeRange(progress.nextBatchStart, progress.batchSize, total)
-      : undefined,
+    nextRange:
+      progress.nextBatchStart !== undefined && progress.batchSize
+        ? describeRange(progress.nextBatchStart, progress.batchSize, total)
+        : undefined,
   };
 };
 

@@ -9,7 +9,7 @@ interface AiDissectState {
   toggleAiPanel: () => void;
 }
 
-export const useAiDissectStore = create<AiDissectState>((set, get) => ({
+export const useAiDissectStore = create<AiDissectState>((set) => ({
   isAiPanelVisible: false,
   aiPanelBookKey: '',
   setAiPanelVisible: (visible) => set({ isAiPanelVisible: visible }),

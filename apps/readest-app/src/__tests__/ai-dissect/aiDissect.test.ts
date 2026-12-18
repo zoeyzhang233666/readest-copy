@@ -127,9 +127,9 @@ describe('promptTemplate', () => {
   });
 
   it('supports markdown and bare content', () => {
-    expect(
-      assembleCopyText({ format: 'markdown', chapters: [chapter('第一章', '正文一')] }),
-    ).toBe('# 第一章\n\n正文一');
+    expect(assembleCopyText({ format: 'markdown', chapters: [chapter('第一章', '正文一')] })).toBe(
+      '# 第一章\n\n正文一',
+    );
     expect(
       assembleCopyText({ includeTitles: false, chapters: [chapter('第一章', '正文一')] }),
     ).toBe('正文一');
