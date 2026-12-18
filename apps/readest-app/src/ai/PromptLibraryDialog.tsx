@@ -233,7 +233,7 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
                     onClick={() => {
                       if (library.library.defaultPromptId === form.id)
                         library.makeDefault(undefined);
-                      else library.makeDefault(form.id);
+                      else library.makeDefault(form.id ?? undefined);
                     }}
                   >
                     {library.library.defaultPromptId === form.id ? _('取消默认') : _('设为默认')}

@@ -114,7 +114,8 @@ export const useAiDissect = (bookKey: string | null): AiDissect => {
   const book = bookData?.book;
   const currentProgress = useBookProgress(bookKey ?? null);
   const bookHash = (bookKey ?? '').split('-')[0] ?? '';
-  const bookName = book?.title ?? bookDoc?.metadata?.title ?? '';
+  const rawTitle = book?.title ?? bookDoc?.metadata?.title;
+  const bookName = typeof rawTitle === 'string' ? rawTitle : '';
 
   const [chapters, setChapters] = useState<ChapterEntry[]>([]);
   const [loading, setLoading] = useState(false);

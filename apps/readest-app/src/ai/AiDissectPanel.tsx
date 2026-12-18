@@ -75,8 +75,9 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
   const handleChapterClick = useCallback(
     (index: number, event: React.MouseEvent) => {
       if (event.shiftKey && lastToggled !== null) {
-        const [from, to] = [lastToggled, index].sort((a, b) => a - b);
-        const range = chapters.map((_, i) => i).filter((i) => i >= from && i <= to);
+        const low = Math.min(lastToggled, index);
+        const high = Math.max(lastToggled, index);
+        const range = chapters.map((_, i) => i).filter((i) => i >= low && i <= high);
         actions.selectOnly(range);
         return;
       }
