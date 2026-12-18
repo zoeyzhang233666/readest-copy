@@ -1253,4 +1253,3 @@ mod tests {
         assert!(!compute_updater_disabled(false, false, false, false));
     }
 }
-

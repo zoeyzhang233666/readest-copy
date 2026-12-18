@@ -49,4 +49,3 @@ export const getFullBookText = async (bookDoc: BookDoc): Promise<BookText> => {
 /** Copy-able chapters in reading order, already flattened. */
 export const flattenExtractedChapters = (result: ExtractionResult): ExtractedChapter[] =>
   result.chapters;
-

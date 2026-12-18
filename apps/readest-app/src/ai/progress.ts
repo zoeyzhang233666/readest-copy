@@ -185,4 +185,3 @@ const describeRange = (start: number, size: number, total: number): string => {
   const first = clampedStart + 1;
   return first === end ? `${first}` : `${first}-${end}`;
 };
-

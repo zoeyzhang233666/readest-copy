@@ -61,13 +61,23 @@ export const flattenTocForCopy = (toc: TocLikeItem[] | undefined): TocLikeItem[]
 };
 
 const decode = (value: string) => {
-  try { return decodeURIComponent(value); } catch { return value; }
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 };
 
 export const findElementByIdOrName = (doc: Document, id: string | undefined): Element | null => {
   if (!id) return null;
-  return doc.getElementById(id) ?? doc.getElementById(decode(id)) ??
-    Array.from(doc.querySelectorAll('[name]')).find((el) => el.getAttribute('name') === decode(id)) ?? null;
+  return (
+    doc.getElementById(id) ??
+    doc.getElementById(decode(id)) ??
+    Array.from(doc.querySelectorAll('[name]')).find(
+      (el) => el.getAttribute('name') === decode(id),
+    ) ??
+    null
+  );
 };
 
 /** A half-open DOM range. A missing end means the end of THIS section. */
@@ -127,10 +137,16 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
       const [id, fragment] = bookDoc.splitTOCHref(item.href!) ?? [];
       const section = sectionMap.get(String(id));
       if (section === undefined) throw new Error('unknown section');
-      const frag = fragment === undefined || fragment === null || fragment === '' ? undefined : decode(String(fragment));
+      const frag =
+        fragment === undefined || fragment === null || fragment === ''
+          ? undefined
+          : decode(String(fragment));
       // When a parent and child share a boundary, retain the deeper (later) label.
       unique.set(JSON.stringify([section, frag ?? '']), {
-        label: item.label || `第 ${section + 1} 节`, href: item.href, section, fragment: frag,
+        label: item.label || `第 ${section + 1} 节`,
+        href: item.href,
+        section,
+        fragment: frag,
       });
     } catch {
       warnings.push({ chapter: 0, message: `目录链接无法定位：${item.label}` });
@@ -140,32 +156,41 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
   let anchors = [...unique.values()].sort((a, b) => a.section - b.section);
   if (!anchors.length) {
     anchors = sections.map((section, i) => ({
-      label: `第 ${i + 1} 节`, href: section.href ?? section.id, section: i,
+      label: `第 ${i + 1} 节`,
+      href: section.href ?? section.id,
+      section: i,
     }));
-    if (anchors.length) warnings.push({ chapter: 0, message: '未找到有效目录，按正文文件分节。可使用自定义识别。' });
+    if (anchors.length)
+      warnings.push({ chapter: 0, message: '未找到有效目录，按正文文件分节。可使用自定义识别。' });
   }
 
   const getAnchor = (doc: Document, anchor: Anchor) => {
     const element = findElementByIdOrName(doc, anchor.fragment);
-    if (anchor.fragment && !element) throw new Error(`“${anchor.label}”的目录锚点不存在，无法安全确定章节边界`);
+    if (anchor.fragment && !element)
+      throw new Error(`“${anchor.label}”的目录锚点不存在，无法安全确定章节边界`);
     return element;
   };
 
+  let leadingBoundary: Anchor | undefined = anchors[0];
+
   // Stable reading order within shared spine items. If anchors are invalid,
   // keep the entries in the index so they report an error when selected.
-  for (let i = 0; i < anchors.length;) {
+  for (let i = 0; i < anchors.length; ) {
     let end = i + 1;
     while (end < anchors.length && anchors[end]!.section === anchors[i]!.section) end++;
     if (end - i > 1) {
       try {
         const doc = await getDoc(anchors[i]!.section);
-        const group = anchors.slice(i, end).map((anchor) => ({ anchor, el: getAnchor(doc, anchor) }));
+        const group = anchors
+          .slice(i, end)
+          .map((anchor) => ({ anchor, el: getAnchor(doc, anchor) }));
         group.sort((a, b) => {
           if (!a.el) return b.el ? -1 : 0;
           if (!b.el) return 1;
           if (a.el === b.el) return 0;
           return a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1;
         });
+        if (i === 0) leadingBoundary = group[0]?.anchor;
         // Remove a heading-only container before its child, not real prose.
         const kept: Anchor[] = [];
         for (let j = 0; j < group.length; j++) {
@@ -187,16 +212,18 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
     i = end;
   }
 
-  if (anchors[0] && anchors[0].section > 0) {
+  if (leadingBoundary && leadingBoundary.section > 0) {
     anchors.unshift({ label: '目录前正文', section: 0 });
-  } else if (anchors[0]?.fragment) {
+  } else if (leadingBoundary?.fragment) {
     try {
       const doc = await getDoc(0);
-      const first = getAnchor(doc, anchors[0]);
+      const first = getAnchor(doc, leadingBoundary);
       if (extractSectionRange(doc, null, first).trim()) {
         anchors.unshift({ label: '目录前正文', section: 0 });
       }
-    } catch { /* a missing boundary will report an error on read */ }
+    } catch {
+      /* a missing boundary will report an error on read */
+    }
   }
 
   const readRange = async (anchor: Anchor, next: Anchor | undefined): Promise<string> => {
@@ -206,16 +233,27 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
     if (!start && anchor.href) {
       // For a file-only TOC entry, avoid duplicating a matching leading heading.
       const firstHeading = startDoc.querySelector('h1,h2,h3,h4,h5,h6');
-      if (firstHeading?.textContent?.trim() === anchor.label.trim() &&
-          !extractSectionRange(startDoc, null, firstHeading).trim()) start = firstHeading;
+      if (
+        firstHeading?.textContent?.trim() === anchor.label.trim() &&
+        !extractSectionRange(startDoc, null, firstHeading).trim()
+      )
+        start = firstHeading;
     }
     const sameSection = next?.section === anchor.section;
     const end = sameSection ? getAnchor(startDoc, next!) : null;
     // Only remove an actual duplicate heading; never discard a different title
     // or an element wrapping an entire chapter.
-    const skip = !!start && /^h[1-6]$/i.test(start.tagName) &&
+    const skip =
+      !!start &&
+      /^h[1-6]$/i.test(start.tagName) &&
       start.textContent?.trim() === anchor.label.trim();
-    if (sameSection && start && end && (start === end || !!(start.compareDocumentPosition(end) & 2))) throw new Error('目录锚点顺序无效，无法安全提取章节');
+    if (
+      sameSection &&
+      start &&
+      end &&
+      (start === end || !!(start.compareDocumentPosition(end) & 2))
+    )
+      throw new Error('目录锚点顺序无效，无法安全提取章节');
     if (sameSection && !end) throw new Error(`“${next!.label}”没有可确定的结束边界`);
     parts.push(extractSectionRange(startDoc, start, end, skip));
     if (!sameSection) {
@@ -230,36 +268,43 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
         parts.push(extractSectionRange(endDoc, null, getAnchor(endDoc, next)));
       }
     }
-    return parts.filter((part) => part.trim()).join('\n\n').trim();
+    return parts
+      .filter((part) => part.trim())
+      .join('\n\n')
+      .trim();
   };
 
   // Cache at most 16 recently read chapter strings (and at most ~2M chars).
   const cache = new Map<number, string>();
   let cacheChars = 0;
-  const chapters = anchors.map((anchor, i): ChapterIndexEntry => ({
-    title: anchor.label,
-    href: anchor.href,
-    read: async () => {
-      const hit = cache.get(i);
-      if (hit !== undefined) {
-        cache.delete(i);
-        cache.set(i, hit);
-        return hit;
-      }
-      const content = await readRange(anchor, anchors[i + 1]);
-      if (content.length <= 2_000_000 && !cache.has(i)) {
-        while (cache.size >= 16 || cacheChars + content.length > 2_000_000) {
-          const key = cache.keys().next().value;
-          if (key === undefined) break;
-          cacheChars -= cache.get(key)!.length;
-          cache.delete(key);
+  const chapters = anchors.map(
+    (anchor, i): ChapterIndexEntry => ({
+      title: anchor.label,
+      href: anchor.href,
+      read: async () => {
+        const hit = cache.get(i);
+        if (hit !== undefined) {
+          cache.delete(i);
+          cache.set(i, hit);
+          return hit;
         }
-        cache.set(i, content);
-        cacheChars += content.length;
-      }
-      return content;
-    },
-  }));
+        const next =
+        !anchor.href && anchor.label === '目录前正文' ? leadingBoundary : anchors[i + 1];
+      const content = await readRange(anchor, next);
+        if (content.length <= 2_000_000 && !cache.has(i)) {
+          while (cache.size >= 16 || cacheChars + content.length > 2_000_000) {
+            const key = cache.keys().next().value;
+            if (key === undefined) break;
+            cacheChars -= cache.get(key)!.length;
+            cache.delete(key);
+          }
+          cache.set(i, content);
+          cacheChars += content.length;
+        }
+        return content;
+      },
+    }),
+  );
   return { chapters, warnings };
 };
 

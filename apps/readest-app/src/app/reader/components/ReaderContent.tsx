@@ -525,7 +525,9 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
         <NeoDBLinkDialog bookKey={neodbLinkBookKey} onClose={() => setNeoDBLinkBookKey(null)} />
       )}
       <Notebook />
-      {isAiPanelVisible && aiPanelBookKey && <AiDissectPanel key={aiPanelBookKey} bookKey={aiPanelBookKey} />}
+      {isAiPanelVisible && aiPanelBookKey && (
+        <AiDissectPanel key={aiPanelBookKey} bookKey={aiPanelBookKey} />
+      )}
       <LocalSendManager />
       {showDetailsBook && (
         <BookDetailModal
@@ -578,4 +580,3 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
 };
 
 export default ReaderContent;
-

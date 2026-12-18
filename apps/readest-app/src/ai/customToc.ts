@@ -8,7 +8,11 @@ export interface CustomTocResult {
 }
 
 const makeTitleRegex = (pattern: string): RegExp | null => {
-  try { return new RegExp(pattern, 'gmu'); } catch { return null; }
+  try {
+    return new RegExp(pattern, 'gmu');
+  } catch {
+    return null;
+  }
 };
 export const validateCustomChapterRegex = (pattern: string): string | null => {
   if (!pattern?.trim()) return '请输入章节识别正则表达式';

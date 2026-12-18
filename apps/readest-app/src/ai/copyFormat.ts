@@ -125,4 +125,3 @@ export const htmlToPlainText = (html: string): string => {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   return domToPlainText(doc.body);
 };
-

@@ -5,13 +5,19 @@ import { writeTextToClipboard } from '@/utils/clipboard';
 import { eventDispatcher } from '@/utils/event';
 import { createChapterIndex, type ChapterIndexEntry } from './chapterExtract';
 import { getFullBookText } from './bookAdapter';
-import { reSplitChapters, validateCustomChapterRegex } from './customToc';
+import { type reSplitChapters, validateCustomChapterRegex } from './customToc';
 import { formatChapterRange, parseChapterRange } from './chapterRange';
 import { assembleCopyText, type ChapterBlock } from './promptTemplate';
 import { computeCopyStats } from './stats';
 import {
-  computeProgressStats, getBookProgress, loadProgress, markAnalyzed, markCopied,
-  resetBookProgress, saveProgress, upsertBookProgress,
+  computeProgressStats,
+  getBookProgress,
+  loadProgress,
+  markAnalyzed,
+  markCopied,
+  resetBookProgress,
+  saveProgress,
+  upsertBookProgress,
 } from './progress';
 import { progressStorage } from './storage';
 
@@ -27,7 +33,7 @@ const readPreferences = () => {
       includePrompt: parsed.includePrompt === true,
       promptId: typeof parsed.promptId === 'string' ? parsed.promptId : '',
       includeTitles: parsed.includeTitles !== false,
-      format: parsed.format === 'markdown' ? 'markdown' as const : 'plain' as const,
+      format: parsed.format === 'markdown' ? ('markdown' as const) : ('plain' as const),
     };
   } catch {
     return { includePrompt: false, promptId: '', includeTitles: true, format: 'plain' as const };
@@ -52,7 +58,9 @@ export const useAiDissect = (bookKey: string | null) => {
   const chapters = custom ?? original;
   const customMode = custom !== null;
   // The same chapter numbers under different recognition rules are not the same chapters.
-  const bookHash = customMode ? `${originalHash}:custom:${customPattern}` : `${originalHash}:toc-v2`;
+  const bookHash = customMode
+    ? `${originalHash}:custom:${customPattern}`
+    : `${originalHash}:toc-v2`;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -77,8 +85,13 @@ export const useAiDissect = (bookKey: string | null) => {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PREF_KEY, JSON.stringify({ includePrompt, promptId, includeTitles, format }));
-    } catch { /* preferences unavailable; keep the current session usable */ }
+      localStorage.setItem(
+        PREF_KEY,
+        JSON.stringify({ includePrompt, promptId, includeTitles, format }),
+      );
+    } catch {
+      /* preferences unavailable; keep the current session usable */
+    }
   }, [includePrompt, promptId, includeTitles, format]);
 
   useEffect(() => {
@@ -95,32 +108,44 @@ export const useAiDissect = (bookKey: string | null) => {
       setError('书籍尚未加载，请稍后重新打开拆书面板');
       return;
     }
-    void createChapterIndex(bookDoc).then((index) => {
-      if (generation.current !== version) return;
-      setOriginal(index.chapters);
-      setWarnings(index.warnings.map((w) => w.message));
-      setLoading(false);
-    }).catch((err: unknown) => {
-      if (generation.current !== version) return;
-      setError(String(err));
-      setLoading(false);
-    });
-    return () => { generation.current++; };
+    void createChapterIndex(bookDoc)
+      .then((index) => {
+        if (generation.current !== version) return;
+        setOriginal(index.chapters);
+        setWarnings(index.warnings.map((w) => w.message));
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (generation.current !== version) return;
+        setError(String(err));
+        setLoading(false);
+      });
+    return () => {
+      generation.current++;
+    };
   }, [bookDoc, originalHash]);
 
-  const mutateProgress = useCallback((fn: (data: ReturnType<typeof loadProgress>) => ReturnType<typeof loadProgress>) => {
-    const next = fn(loadProgress(progressStorage));
-    saveProgress(progressStorage, next);
-    setProgress(next);
-  }, []);
+  const mutateProgress = useCallback(
+    (fn: (data: ReturnType<typeof loadProgress>) => ReturnType<typeof loadProgress>) => {
+      const next = fn(loadProgress(progressStorage));
+      saveProgress(progressStorage, next);
+      setProgress(next);
+    },
+    [],
+  );
 
-  const selectOnly = useCallback((indices: number[]) => {
-    const sorted = [...new Set(indices)].filter((i) => i >= 0 && i < chapters.length).sort((a, b) => a - b);
-    setSelected(sorted);
-    setRangeInput(rangeLabel(sorted));
-    setRangeError('');
-    if (sorted.length) setBatchStart(sorted[0]!);
-  }, [chapters.length]);
+  const selectOnly = useCallback(
+    (indices: number[]) => {
+      const sorted = [...new Set(indices)]
+        .filter((i) => i >= 0 && i < chapters.length)
+        .sort((a, b) => a - b);
+      setSelected(sorted);
+      setRangeInput(rangeLabel(sorted));
+      setRangeError('');
+      if (sorted.length) setBatchStart(sorted[0]!);
+    },
+    [chapters.length],
+  );
 
   useEffect(() => {
     const saved = getBookProgress(loadProgress(progressStorage), bookHash);
@@ -131,22 +156,33 @@ export const useAiDissect = (bookKey: string | null) => {
     selectOnly(windowIndices(start, size, chapters.length));
   }, [chapters, bookHash, selectOnly]);
 
-  const saveBatchSettings = useCallback((size: number, start: number) => {
-    mutateProgress((current) => upsertBookProgress(current, bookHash, { batchSize: size, nextBatchStart: start }));
-  }, [bookHash, mutateProgress]);
+  const saveBatchSettings = useCallback(
+    (size: number, start: number) => {
+      mutateProgress((current) =>
+        upsertBookProgress(current, bookHash, { batchSize: size, nextBatchStart: start }),
+      );
+    },
+    [bookHash, mutateProgress],
+  );
 
-  const selectedIndices = useMemo(() => selected.filter((i) => i >= 0 && i < chapters.length), [selected, chapters.length]);
+  const selectedIndices = useMemo(
+    () => selected.filter((i) => i >= 0 && i < chapters.length),
+    [selected, chapters.length],
+  );
 
-  const readBlocks = useCallback(async (indices: number[], cancelled = () => false) => {
-    const result: ChapterBlock[] = [];
-    for (const index of indices) {
-      if (cancelled()) throw new Error('提取已取消');
-      const chapter = chapters[index];
-      if (!chapter) throw new Error('所选章节已改变，请重新选择');
-      result.push({ title: chapter.title, content: await chapter.read() });
-    }
-    return result;
-  }, [chapters]);
+  const readBlocks = useCallback(
+    async (indices: number[], cancelled = () => false) => {
+      const result: ChapterBlock[] = [];
+      for (const index of indices) {
+        if (cancelled()) throw new Error('提取已取消');
+        const chapter = chapters[index];
+        if (!chapter) throw new Error('所选章节已改变，请重新选择');
+        result.push({ title: chapter.title, content: await chapter.read() });
+      }
+      return result;
+    },
+    [chapters],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -157,81 +193,146 @@ export const useAiDissect = (bookKey: string | null) => {
       // Defer while the range field is being typed; copy always reads the
       // exact current selection independently of the preview.
       const timer = window.setTimeout(() => {
-        void readBlocks(selectedIndices, () => cancelled).then((value) => {
-          if (!cancelled) setBlocks(value);
-        }).catch((err: unknown) => {
-          if (!cancelled) setPreviewError(String(err));
-        }).finally(() => {
-          if (!cancelled) setPreviewLoading(false);
-        });
+        void readBlocks(selectedIndices, () => cancelled)
+          .then((value) => {
+            if (!cancelled) setBlocks(value);
+          })
+          .catch((err: unknown) => {
+            if (!cancelled) setPreviewError(String(err));
+          })
+          .finally(() => {
+            if (!cancelled) setPreviewLoading(false);
+          });
       }, 140);
-      return () => { cancelled = true; window.clearTimeout(timer); };
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
     }
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [readBlocks, selectedIndices]);
 
-  const assemble = useCallback((items: ChapterBlock[], indices: number[]) =>
-    assembleCopyText({
-      prompt: includePrompt ? promptBody : undefined,
-      chapters: items, bookName, chapterRange: rangeLabel(indices), includeTitles, format,
-    }), [includePrompt, promptBody, bookName, includeTitles, format]);
+  const assemble = useCallback(
+    (items: ChapterBlock[], indices: number[]) =>
+      assembleCopyText({
+        prompt: includePrompt ? promptBody : undefined,
+        chapters: items,
+        bookName,
+        chapterRange: rangeLabel(indices),
+        includeTitles,
+        format,
+      }),
+    [includePrompt, promptBody, bookName, includeTitles, format],
+  );
 
-  const fullPreview = useMemo(() => blocks.length ? assemble(blocks, selectedIndices) : '', [blocks, assemble, selectedIndices]);
-  const preview = fullPreview.length > 12000 ? fullPreview.slice(0, 12000) + '\n\n…（仅预览前 12,000 字，复制仍为完整正文）' : fullPreview;
-  const stats = useMemo(() => computeCopyStats(
-    blocks.map((block) => block.content), includePrompt ? promptBody : '', fullPreview,
-  ), [blocks, includePrompt, promptBody, fullPreview]);
-  const progressStats = useMemo(() => computeProgressStats(progress, bookHash, chapters.length), [progress, bookHash, chapters.length]);
+  const fullPreview = useMemo(
+    () => (blocks.length ? assemble(blocks, selectedIndices) : ''),
+    [blocks, assemble, selectedIndices],
+  );
+  const preview =
+    fullPreview.length > 12000
+      ? fullPreview.slice(0, 12000) + '\n\n…（仅预览前 12,000 字，复制仍为完整正文）'
+      : fullPreview;
+  const stats = useMemo(
+    () =>
+      computeCopyStats(
+        blocks.map((block) => block.content),
+        includePrompt ? promptBody : '',
+        fullPreview,
+      ),
+    [blocks, includePrompt, promptBody, fullPreview],
+  );
+  const progressStats = useMemo(
+    () => computeProgressStats(progress, bookHash, chapters.length),
+    [progress, bookHash, chapters.length],
+  );
 
-  const updateRange = useCallback((value: string) => {
-    setRangeInput(value);
-    const result = parseChapterRange(value, chapters.length);
-    setRangeError(result.error ?? '');
-    setSelected(result.indices);
-    if (result.indices.length) setBatchStart(result.indices[0]!);
-  }, [chapters.length]);
+  const updateRange = useCallback(
+    (value: string) => {
+      setRangeInput(value);
+      const result = parseChapterRange(value, chapters.length);
+      setRangeError(result.error ?? '');
+      setSelected(result.indices);
+      if (result.indices.length) setBatchStart(result.indices[0]!);
+    },
+    [chapters.length],
+  );
 
   const applyRange = useCallback(() => {
     const result = parseChapterRange(rangeInput, chapters.length);
-    if (result.error) { toast(result.error, 'warning'); return; }
+    if (result.error) {
+      toast(result.error, 'warning');
+      return;
+    }
     selectOnly(result.indices);
   }, [rangeInput, chapters.length, selectOnly]);
 
-  const nextStart = selectedIndices.length ? selectedIndices[selectedIndices.length - 1]! + 1 : batchStart;
-  const chooseBatch = useCallback((start: number, size = batchSize) => {
-    const clamped = Math.max(0, Math.min(start, chapters.length));
-    setBatchStart(clamped);
-    selectOnly(windowIndices(clamped, size, chapters.length));
-    saveBatchSettings(size, clamped);
-  }, [batchSize, chapters.length, selectOnly, saveBatchSettings]);
+  const nextStart = selectedIndices.length
+    ? selectedIndices[selectedIndices.length - 1]! + 1
+    : batchStart;
+  const chooseBatch = useCallback(
+    (start: number, size = batchSize) => {
+      const clamped = Math.max(0, Math.min(start, chapters.length));
+      setBatchStart(clamped);
+      selectOnly(windowIndices(clamped, size, chapters.length));
+      saveBatchSettings(size, clamped);
+    },
+    [batchSize, chapters.length, selectOnly, saveBatchSettings],
+  );
 
-  const doCopy = useCallback(async (indices: number[]) => {
-    if (copyLock.current) return false;
-    if (loading || error || !indices.length) { toast('请先选择可复制的章节', 'warning'); return false; }
-    if (includePrompt && !promptBody.trim()) { toast('请选择提示词，或关闭添加提示词', 'warning'); return false; }
-    copyLock.current = true;
-    setCopying(true);
-    const version = generation.current;
-    try {
-      const items = await readBlocks(indices, () => version !== generation.current);
-      if (version !== generation.current) return false;
-      if (!items.some((item) => item.content.trim()) && !includeTitles) throw new Error('所选章节没有可复制的正文');
-      const text = assemble(items, indices);
-      if (!text.trim()) throw new Error('所选章节没有可复制的正文');
-      const ok = await writeTextToClipboard(text);
-      if (!ok) throw new Error('写入剪贴板失败');
-      if (version !== generation.current) return false;
-      mutateProgress((current) => upsertBookProgress(markCopied(current, bookHash, indices), bookHash, { lastRange: rangeLabel(indices) }));
-      toast(`已复制 ${indices.length} 章（${rangeLabel(indices)}）`, 'success');
-      return true;
-    } catch (err) {
-      toast(`复制失败：${String(err)}`, 'error');
-      return false;
-    } finally {
-      copyLock.current = false;
-      setCopying(false);
-    }
-  }, [loading, error, includePrompt, promptBody, includeTitles, readBlocks, assemble, mutateProgress, bookHash]);
+  const doCopy = useCallback(
+    async (indices: number[]) => {
+      if (copyLock.current) return false;
+      if (loading || error || !indices.length) {
+        toast('请先选择可复制的章节', 'warning');
+        return false;
+      }
+      if (includePrompt && !promptBody.trim()) {
+        toast('请选择提示词，或关闭添加提示词', 'warning');
+        return false;
+      }
+      copyLock.current = true;
+      setCopying(true);
+      const version = generation.current;
+      try {
+        const items = await readBlocks(indices, () => version !== generation.current);
+        if (version !== generation.current) return false;
+        if (!items.some((item) => item.content.trim()) && !includeTitles)
+          throw new Error('所选章节没有可复制的正文');
+        const text = assemble(items, indices);
+        if (!text.trim()) throw new Error('所选章节没有可复制的正文');
+        const ok = await writeTextToClipboard(text);
+        if (!ok) throw new Error('写入剪贴板失败');
+        if (version !== generation.current) return false;
+        mutateProgress((current) =>
+          upsertBookProgress(markCopied(current, bookHash, indices), bookHash, {
+            lastRange: rangeLabel(indices),
+          }),
+        );
+        toast(`已复制 ${indices.length} 章（${rangeLabel(indices)}）`, 'success');
+        return true;
+      } catch (err) {
+        toast(`复制失败：${String(err)}`, 'error');
+        return false;
+      } finally {
+        copyLock.current = false;
+        setCopying(false);
+      }
+    },
+    [
+      loading,
+      error,
+      includePrompt,
+      promptBody,
+      includeTitles,
+      readBlocks,
+      assemble,
+      mutateProgress,
+      bookHash,
+    ],
+  );
 
   const copySelected = () => doCopy(selectedIndices);
   const goNextBatchAndCopy = async () => {
@@ -243,24 +344,33 @@ export const useAiDissect = (bookKey: string | null) => {
 
   const copyCurrentChapter = async () => {
     const href = currentProgress?.sectionHref;
-    if (!href || customMode || !bookDoc) { toast('无法定位当前章节，请在目录中复制', 'warning'); return false; }
+    if (!href || customMode || !bookDoc) {
+      toast('无法定位当前章节，请在目录中复制', 'warning');
+      return false;
+    }
     const exact = chapters.findIndex((chapter) => chapter.href === href);
     // An exact file-only match can still be ambiguous when the file contains
     // several chapters. Do not guess which chapter the reader is viewing.
     try {
       const [sectionId, fragment] = bookDoc.splitTOCHref(href);
-      const matches = chapters.map((c, i) => ({ c, i })).filter(({ c }) =>
-        c.href && bookDoc.splitTOCHref(c.href)[0] === sectionId);
+      const matches = chapters
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => c.href && bookDoc.splitTOCHref(c.href)[0] === sectionId);
       if (exact >= 0 && (fragment || matches.length === 1)) return doCopy([exact]);
       if (matches.length === 1) return doCopy([matches[0]!.i]);
-    } catch { /* explicit fallback below */ }
+    } catch {
+      /* explicit fallback below */
+    }
     toast('当前页无法唯一确定章节，请在目录中复制', 'warning');
     return false;
   };
 
   const reRecognize = async (pattern: string) => {
     const validation = validateCustomChapterRegex(pattern);
-    if (validation) { toast(validation, 'warning'); return; }
+    if (validation) {
+      toast(validation, 'warning');
+      return;
+    }
     if (!bookDoc || copying) return;
     const version = ++generation.current;
     setLoading(true);
@@ -269,34 +379,84 @@ export const useAiDissect = (bookKey: string | null) => {
       // Use a dedicated worker for user regex so a pathological pattern can
       // time out without freezing the reader. The same pure parser is tested.
       const result = await new Promise<ReturnType<typeof reSplitChapters>>((resolve, reject) => {
-        const worker = new Worker(new URL('./customToc.worker.ts', import.meta.url), { type: 'module' });
-        const timeout = window.setTimeout(() => { worker.terminate(); reject(new Error('识别超时，请简化正则')); }, 10000);
-        worker.onmessage = (event) => { window.clearTimeout(timeout); worker.terminate(); resolve(event.data); };
-        worker.onerror = () => { window.clearTimeout(timeout); worker.terminate(); reject(new Error('章节识别失败')); };
+        const worker = new Worker(new URL('./customToc.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+        const timeout = window.setTimeout(() => {
+          worker.terminate();
+          reject(new Error('识别超时，请简化正则'));
+        }, 10000);
+        worker.onmessage = (event) => {
+          window.clearTimeout(timeout);
+          worker.terminate();
+          resolve(event.data);
+        };
+        worker.onerror = () => {
+          window.clearTimeout(timeout);
+          worker.terminate();
+          reject(new Error('章节识别失败'));
+        };
         worker.postMessage({ fullText, pattern });
       });
       if (generation.current !== version) return;
-      if (result.error) { toast(result.error, 'warning'); return; }
-      setCustom(result.chapters.map((chapter) => ({ title: chapter.title, read: async () => chapter.content })));
+      if (result.error) {
+        toast(result.error, 'warning');
+        return;
+      }
+      setCustom(
+        result.chapters.map((chapter) => ({
+          title: chapter.title,
+          read: async () => chapter.content,
+        })),
+      );
       setCustomPattern(pattern);
       toast(`已识别 ${result.chapters.length} 章`, 'success');
-    } catch (err) { toast(String(err), 'error'); }
-    finally { if (generation.current === version) setLoading(false); }
+    } catch (err) {
+      toast(String(err), 'error');
+    } finally {
+      if (generation.current === version) setLoading(false);
+    }
   };
 
   return {
     state: {
-      chapters, loading, error, warnings, selected, rangeInput, rangeError, batchSize, batchStart,
-      includePrompt, promptId, promptBody, includeTitles, format, customMode, customPattern, progress,
-      copying, previewError, previewLoading,
+      chapters,
+      loading,
+      error,
+      warnings,
+      selected,
+      rangeInput,
+      rangeError,
+      batchSize,
+      batchStart,
+      includePrompt,
+      promptId,
+      promptBody,
+      includeTitles,
+      format,
+      customMode,
+      customPattern,
+      progress,
+      copying,
+      previewError,
+      previewLoading,
     },
     actions: {
-      setRangeInput: updateRange, applyRange, selectOnly,
+      setRangeInput: updateRange,
+      applyRange,
+      selectOnly,
       toggleChapter: (index: number, additive: boolean) =>
-        selectOnly(additive ? selected.includes(index) ? selected.filter((i) => i !== index) : [...selected, index] : [index]),
+        selectOnly(
+          additive
+            ? selected.includes(index)
+              ? selected.filter((i) => i !== index)
+              : [...selected, index]
+            : [index],
+        ),
       selectAll: () => selectOnly(chapters.map((_, i) => i)),
       clearSelection: () => selectOnly([]),
-      invertSelection: () => selectOnly(chapters.map((_, i) => i).filter((i) => !selected.includes(i))),
+      invertSelection: () =>
+        selectOnly(chapters.map((_, i) => i).filter((i) => !selected.includes(i))),
       setBatchSize: (size: number) => {
         const safe = Math.max(1, Math.min(chapters.length || 1, Math.floor(size) || 1));
         setBatchSize(safe);
@@ -305,11 +465,22 @@ export const useAiDissect = (bookKey: string | null) => {
       goPrevBatch: () => chooseBatch(Math.max(0, batchStart - batchSize)),
       goNextBatch: () => chooseBatch(nextStart),
       goNextBatchAndCopy,
-      setIncludePrompt, setPromptId, setPromptBody, setIncludeTitles, setFormat, reRecognize,
-      clearCustomRecognition: () => { setCustom(null); setCustomPattern(''); },
-      copySelected, copyCurrentChapter, copyChapter: (index: number) => doCopy([index]),
+      setIncludePrompt,
+      setPromptId,
+      setPromptBody,
+      setIncludeTitles,
+      setFormat,
+      reRecognize,
+      clearCustomRecognition: () => {
+        setCustom(null);
+        setCustomPattern('');
+      },
+      copySelected,
+      copyCurrentChapter,
+      copyChapter: (index: number) => doCopy([index]),
       markAnalyzedSelected: (analyzed: boolean) => {
-        if (selectedIndices.length) mutateProgress((current) => markAnalyzed(current, bookHash, selectedIndices, analyzed));
+        if (selectedIndices.length)
+          mutateProgress((current) => markAnalyzed(current, bookHash, selectedIndices, analyzed));
       },
       resetProgress: () => {
         mutateProgress((current) => resetBookProgress(current, bookHash));
@@ -318,8 +489,13 @@ export const useAiDissect = (bookKey: string | null) => {
       },
     },
     derived: {
-      bookHash, selectedIndices, batchRange: rangeLabel(selectedIndices),
-      nextBatchRange: rangeLabel(windowIndices(nextStart, batchSize, chapters.length)), preview, stats, progressStats,
+      bookHash,
+      selectedIndices,
+      batchRange: rangeLabel(selectedIndices),
+      nextBatchRange: rangeLabel(windowIndices(nextStart, batchSize, chapters.length)),
+      preview,
+      stats,
+      progressStats,
     },
   };
 };

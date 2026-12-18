@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createChapterIndex, extractChapters, extractSectionRange, type BookDocLike } from '@/ai/chapterExtract';
+import {
+  createChapterIndex,
+  extractChapters,
+  extractSectionRange,
+  type BookDocLike,
+} from '@/ai/chapterExtract';
 import { domToPlainText, htmlToPlainText } from '@/ai/copyFormat';
 
 interface FakeSection {
@@ -87,11 +92,13 @@ describe('chapter extraction', () => {
   });
 });
 
-
 describe('Readest Copy boundary regressions', () => {
   it('never appends the following file when its TOC link has no fragment', async () => {
     const book = makeBook(
-      ['ONE', 'TWO', 'THREE'].map((text, i) => ({ id: `file${i}`, document: makeDocument(`<p>${text}</p>`) })),
+      ['ONE', 'TWO', 'THREE'].map((text, i) => ({
+        id: `file${i}`,
+        document: makeDocument(`<p>${text}</p>`),
+      })),
       ['First', 'Second', 'Third'].map((label, i) => ({ label, href: `file${i}` })),
     );
     const result = await extractChapters(book);
@@ -100,9 +107,14 @@ describe('Readest Copy boundary regressions', () => {
 
   it('includes only the prefix before a next-file anchor', async () => {
     const book = makeBook(
-      [{ id: 'a', document: makeDocument('<p>ONE</p>') },
-       { id: 'b', document: makeDocument('<p>CONTINUED</p><h1 id="two">Second</h1><p>TWO</p>') }],
-      [{ label: 'First', href: 'a' }, { label: 'Second', href: 'b#two' }],
+      [
+        { id: 'a', document: makeDocument('<p>ONE</p>') },
+        { id: 'b', document: makeDocument('<p>CONTINUED</p><h1 id="two">Second</h1><p>TWO</p>') },
+      ],
+      [
+        { label: 'First', href: 'a' },
+        { label: 'Second', href: 'b#two' },
+      ],
     );
     const result = await extractChapters(book);
     expect(result.chapters.map((c) => c.content)).toEqual(['ONE\n\nCONTINUED', 'TWO']);
@@ -110,12 +122,20 @@ describe('Readest Copy boundary regressions', () => {
 
   it('keeps original spine order and does not silently copy an invalid anchor', async () => {
     const book = makeBook(
-      [{ id: 'a', document: makeDocument('<p>ONE</p>') },
-       { id: 'b', document: makeDocument('<p>TWO</p>') }],
-      [{ label: 'Second', href: 'b' }, { label: 'First', href: 'a' }],
+      [
+        { id: 'a', document: makeDocument('<p>ONE</p>') },
+        { id: 'b', document: makeDocument('<p>TWO</p>') },
+      ],
+      [
+        { label: 'Second', href: 'b' },
+        { label: 'First', href: 'a' },
+      ],
     );
     expect((await extractChapters(book)).chapters.map((c) => c.content)).toEqual(['ONE', 'TWO']);
-    book.toc = [{ label: 'First', href: 'a#missing' }, { label: 'Second', href: 'b' }];
+    book.toc = [
+      { label: 'First', href: 'a#missing' },
+      { label: 'Second', href: 'b' },
+    ];
     const invalid = await extractChapters(book);
     expect(invalid.warnings.length).toBeGreaterThan(0);
     expect(invalid.chapters.map((c) => c.content)).toEqual(['TWO']);
@@ -127,8 +147,11 @@ describe('Readest Copy boundary regressions', () => {
   });
 
   it('retains paragraph line breaks, table cell boundaries and math text', () => {
-    expect(htmlToPlainText('<p>first<br>second</p><table><tr><td>10</td><td>20</td></tr></table><math><mi>x</mi></math>'))
-      .toContain('first\nsecond');
+    expect(
+      htmlToPlainText(
+        '<p>first<br>second</p><table><tr><td>10</td><td>20</td></tr></table><math><mi>x</mi></math>',
+      ),
+    ).toContain('first\nsecond');
     expect(htmlToPlainText('<table><tr><td>10</td><td>20</td></tr></table>')).toContain('10 | 20');
     expect(htmlToPlainText('<math><mi>x</mi></math>')).toBe('x');
   });
@@ -140,7 +163,10 @@ it('indexes a long novel before opening any chapter documents', async () => {
     toc: Array.from({ length: 1000 }, (_, i) => ({ label: `Chapter ${i + 1}`, href: `file${i}` })),
     sections: Array.from({ length: 1000 }, (_, i) => ({
       id: `file${i}`,
-      createDocument: async () => { reads++; return makeDocument(`<p>Body ${i + 1}</p>`); },
+      createDocument: async () => {
+        reads++;
+        return makeDocument(`<p>Body ${i + 1}</p>`);
+      },
     })),
     splitTOCHref: (href) => href.split('#'),
   };

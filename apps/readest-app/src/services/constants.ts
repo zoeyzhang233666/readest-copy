@@ -1282,4 +1282,3 @@ export const SUPPORTED_LANGS: Record<string, string> = { ...TRANSLATED_LANGS, zh
 export const SUPPORTED_LANGNAMES: Record<string, string> = Object.fromEntries(
   Object.entries(SUPPORTED_LANGS).map(([code, name]) => [name, code]),
 );
-

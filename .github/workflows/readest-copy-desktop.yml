@@ -66,7 +66,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: copy-${{ matrix.target }}
-      - name: Build unsigned desktop installer
+      - name: Build desktop installer (no distribution certificate)
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
         working-directory: apps/readest-app
         run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
       - name: Upload actual installer
