@@ -379,6 +379,36 @@ const DEFAULT_SHORTCUTS = {
     description: _('Back / Close'),
     section: 'General',
   },
+  onToggleAiDissect: {
+    keys: ['shift+d'],
+    description: _('Toggle AI Dissect Panel'),
+    section: 'AI Dissect',
+  },
+  onAiCopyCurrentChapter: {
+    keys: ['ctrl+alt+c', 'cmd+opt+c'],
+    description: _('Copy Current Chapter'),
+    section: 'AI Dissect',
+  },
+  onAiCopySelectedChapters: {
+    keys: ['ctrl+shift+c', 'cmd+shift+c'],
+    description: _('Copy Selected Chapters'),
+    section: 'AI Dissect',
+  },
+  onAiCopyAndNextBatch: {
+    keys: ['ctrl+shift+d', 'cmd+shift+d'],
+    description: _('Copy and Go to Next Batch'),
+    section: 'AI Dissect',
+  },
+  onAiPreviousBatch: {
+    keys: ['alt+[', 'opt+['],
+    description: _('Previous Batch'),
+    section: 'AI Dissect',
+  },
+  onAiNextBatch: {
+    keys: ['alt+]', 'opt+]'],
+    description: _('Next Batch'),
+    section: 'AI Dissect',
+  },
 };
 
 export type ShortcutConfig = {
@@ -395,6 +425,7 @@ export const SHORTCUT_SECTIONS = [
   _('Zoom'),
   _('Window'),
   _('Notes'),
+  _('AI Dissect'),
 ] as const;
 
 type ShortcutDisplayItem = {

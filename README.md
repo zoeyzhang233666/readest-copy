@@ -24,6 +24,30 @@
 
 </div>
 
+## Readest Copy — AI 拆书辅助版（本 Fork）
+
+This fork keeps Readest's full reader experience and adds an **offline AI book-dissection assistant** ("AI 拆书") for long-form Chinese web novels and professional books. Nothing is uploaded, no account is required, and no LLM API is called — you copy chapter text and your prompt to the clipboard, then paste it into ChatGPT / DeepSeek / IMA or any other tool yourself.
+
+本 Fork 在保留 Readest 全部阅读功能的基础上，新增**完全离线的 AI 拆书辅助**：章节正文提取、单章/范围/多选/连续批次复制、提示词库与模板变量、拆书进度管理。不联网、不登录、不接入大模型 API。
+
+### Added features / 新增功能
+- **Chapter extraction**：TXT（UTF-8 / GBK / GB18030 / UTF-16，第N章·回·节·卷·楔子·番外等识别）与 EPUB（多级目录、NCX / Nav Doc、同文件多章节、跨文件章节、锚点链接、父子目录重叠处理）均按真实章节边界提取完整正文。
+- **Copy**：单章复制、范围复制（`1`、`1-10`、`1,3,5`、`10-20,25-30`，兼容中文逗号/空格/常见连接符）、多选（全选/反选/Shift 连选/范围自动勾选）、连续批次复制（“复制并进入下一批”，末批自动取剩余章节）。
+- **Prompt library**：新建/编辑/删除/复制/搜索/分类/收藏/默认提示词、JSON 导入导出、本地持久化；支持 `{{book_name}}`、`{{chapter_range}}`、`{{chapter_count}}`、`{{content}}` 模板变量。
+- **Progress**：按书保存 未复制/已复制/已分析 状态，复制不等于分析，需手动标记；显示总章节、已复制、已分析、完成百分比、上次/下一批范围。
+- **Copy format & stats**：纯文本 / Markdown、是否包含章节标题、正文预览、字数与 Token（估算值）统计。
+- **Shortcuts**：复制当前章、复制选中章、复制并进入下一批、上一批/下一批、开关 AI 拆书面板，可在设置中自定义，自动区分 Windows Ctrl / macOS Cmd。
+
+### How to run / 运行方式
+```bash
+pnpm install
+pnpm tauri dev        # 桌面端（Windows / macOS / Linux）
+pnpm dev-web          # 浏览器
+```
+打开任意书籍后，点击阅读器工具栏中的 ✨（AI 拆书）按钮即可使用。
+
+This fork retains Readest's [AGPL-3.0 license](LICENSE) and upstream authorship. Installers are unsigned — see the build section below.
+
 <p align="center">
   <a href="#features">Features</a> •
   <a href="#planned-features">Planned Features</a> •
