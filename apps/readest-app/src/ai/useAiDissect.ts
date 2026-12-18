@@ -171,7 +171,7 @@ export const useAiDissect = (bookKey: string | null) => {
   );
 
   const readBlocks = useCallback(
-    async (indices: number[], cancelled = () => false) => {
+    async (indices: number[], cancelled: () => boolean = () => false) => {
       const result: ChapterBlock[] = [];
       for (const index of indices) {
         if (cancelled()) throw new Error('提取已取消');

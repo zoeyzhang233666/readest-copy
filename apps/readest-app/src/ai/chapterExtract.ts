@@ -289,8 +289,8 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
           return hit;
         }
         const next =
-        !anchor.href && anchor.label === '目录前正文' ? leadingBoundary : anchors[i + 1];
-      const content = await readRange(anchor, next);
+          !anchor.href && anchor.label === '目录前正文' ? leadingBoundary : anchors[i + 1];
+        const content = await readRange(anchor, next);
         if (content.length <= 2_000_000 && !cache.has(i)) {
           while (cache.size >= 16 || cacheChars + content.length > 2_000_000) {
             const key = cache.keys().next().value;
