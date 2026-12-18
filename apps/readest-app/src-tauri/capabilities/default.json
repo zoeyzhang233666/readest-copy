@@ -31,7 +31,7 @@
       "identifier": "fs:scope-appdata-recursive",
       "allow": [
         {
-          "path": "$APPDATA/Readest/**/*"
+          "path": "$APPDATA/Readest Copy/**/*"
         }
       ],
       "deny": []
@@ -56,10 +56,10 @@
       "identifier": "fs:scope",
       "allow": [
         {
-          "path": "**/Readest"
+          "path": "**/Readest Copy"
         },
         {
-          "path": "**/Readest/**/*"
+          "path": "**/Readest Copy/**/*"
         },
         {
           "path": "**/com.github.johnfactotum.Foliate/**/*"
@@ -268,3 +268,4 @@
     "allow-localsend-cancel-send"
   ]
 }
+

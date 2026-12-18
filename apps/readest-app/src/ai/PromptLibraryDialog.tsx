@@ -3,12 +3,13 @@ import { AiOutlineClose, AiOutlinePlus, AiOutlineDelete } from 'react-icons/ai';
 import { BsStar, BsStarFill } from 'react-icons/bs';
 
 import { useTranslation } from '@/hooks/useTranslation';
-import { usePromptLibrary } from '@/ai/usePromptLibrary';
+import type { UsePromptLibrary } from '@/ai/usePromptLibrary';
 import { exportPromptLibrary, validatePromptDraft, type PromptItem } from '@/ai/promptLibrary';
 import { eventDispatcher } from '@/utils/event';
 
 interface PromptLibraryDialogProps {
   onClose: () => void;
+  library: UsePromptLibrary;
 }
 
 interface PromptFormState {
@@ -20,9 +21,8 @@ interface PromptFormState {
 
 const emptyForm = (): PromptFormState => ({ id: null, name: '', category: '', content: '' });
 
-const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) => {
+const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose, library }) => {
   const _ = useTranslation();
-  const library = usePromptLibrary();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [form, setForm] = useState<PromptFormState>(emptyForm());
@@ -264,3 +264,4 @@ const PromptLibraryDialog: React.FC<PromptLibraryDialogProps> = ({ onClose }) =>
 };
 
 export default PromptLibraryDialog;
+

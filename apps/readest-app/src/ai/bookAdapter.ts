@@ -40,7 +40,7 @@ export const getFullBookText = async (bookDoc: BookDoc): Promise<BookText> => {
       const text = extractSectionRange(doc, null, null);
       if (text) parts.push(text);
     } catch (err) {
-      console.warn('[ai-dissect] failed to read section text:', err);
+      throw new Error('正文文件提取失败：' + String(err));
     }
   }
   return { fullText: parts.join('\n\n'), sections: sections.length };
@@ -49,3 +49,4 @@ export const getFullBookText = async (bookDoc: BookDoc): Promise<BookText> => {
 /** Copy-able chapters in reading order, already flattened. */
 export const flattenExtractedChapters = (result: ExtractionResult): ExtractedChapter[] =>
   result.chapters;
+

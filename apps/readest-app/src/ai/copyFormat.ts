@@ -15,7 +15,6 @@ const SKIP_TAGS = new Set([
   'noscript',
   'template',
   'svg',
-  'math',
   'iframe',
   'object',
   'embed',
@@ -76,7 +75,7 @@ export const domToPlainText = (root: Node, includeRoot = true): string => {
   const flush = () => {
     const text = current
       .replace(/[ \t ]+/gu, ' ')
-      .replace(/\n+/gu, ' ')
+      .replace(/ *\n */gu, '\n')
       .trim();
     if (text) paragraphs.push(text);
     current = '';
@@ -97,12 +96,13 @@ export const domToPlainText = (root: Node, includeRoot = true): string => {
     }
     // Ruby base text lives in <rb>/<rt>; the fallback text is the element's
     // own text. Skipping <rt> avoids duplicating the annotated character.
-    if (tag === 'rt' || tag === 'rp') return;
+    if (tag === 'rt' || tag === 'rp' || tag === 'annotation' || tag === 'annotation-xml') return;
     const isBlock = isBlockNode(element);
     if (isBlock) flush();
     for (let child = node.firstChild; child; child = child.nextSibling) {
       walk(child);
     }
+    if (tag === 'td' || tag === 'th') current += ' | ';
     if (isBlock) flush();
   };
 
@@ -125,3 +125,4 @@ export const htmlToPlainText = (html: string): string => {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   return domToPlainText(doc.body);
 };
+

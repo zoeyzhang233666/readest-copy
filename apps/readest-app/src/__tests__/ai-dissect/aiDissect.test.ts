@@ -257,3 +257,21 @@ describe('progress', () => {
     expect(computeProgressStats(outOfRange, 'hash2', 5).copiedCount).toBe(1);
   });
 });
+
+
+describe('custom TOC regressions', () => {
+  it('does not lose the first chapter when there is no preface', () => {
+    const result = reSplitChapters('第一章\n甲\n第二章\n乙\n第三章\n丙', '^第.+章$');
+    expect(result.chapters).toEqual([
+      { title: '第一章', content: '甲' },
+      { title: '第二章', content: '乙' },
+      { title: '第三章', content: '丙' },
+    ]);
+  });
+  it('keeps adjacent and final empty chapter headings and rejects zero-length patterns', () => {
+    expect(reSplitChapters('第一章\n第二章', '^第.+章$').chapters).toEqual([
+      { title: '第一章', content: '' }, { title: '第二章', content: '' },
+    ]);
+    expect(reSplitChapters('正文', '^').error).toBeTruthy();
+  });
+});

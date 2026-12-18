@@ -30,6 +30,10 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
   const {
     chapters,
     loading,
+    copying,
+    previewLoading,
+    previewError,
+    rangeError,
     error,
     warnings,
     selected,
@@ -45,6 +49,17 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
   } = state;
   const { selectedIndices, batchRange, nextBatchRange, preview, stats, progressStats } = derived;
 
+  const currentPrompt = promptLibrary.items.find((item) => item.id === promptId);
+  const fallbackPrompt = promptLibrary.defaultPrompt ?? promptLibrary.items[0];
+  useEffect(() => {
+    if (includePrompt && !currentPrompt && fallbackPrompt) {
+      actions.setPromptId(fallbackPrompt.id);
+      actions.setPromptBody(fallbackPrompt.content);
+    } else {
+      actions.setPromptBody(currentPrompt?.content ?? '');
+    }
+  }, [includePrompt, currentPrompt?.id, currentPrompt?.content, fallbackPrompt?.id, fallbackPrompt?.content, actions.setPromptBody, actions.setPromptId]);
+
   const [promptDialogOpen, setPromptDialogOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customInput, setCustomInput] = useState(customPattern);
@@ -59,9 +74,10 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
     if (!el) return;
     const measure = () => setListHeight(el.clientHeight || 600);
     measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, []);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading, error]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const chapterStatus = useMemo(() => {
@@ -121,7 +137,7 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
   if (!isAiPanelVisible) return null;
 
   const promptOptions = [
-    { value: '', label: _('不使用提示词') },
+    ...(promptLibrary.items.length ? [] : [{ value: '', label: _('请先新建提示词') }]),
     ...promptLibrary.items.map((item) => ({ value: item.id, label: item.name })),
   ];
 
@@ -130,7 +146,7 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
       className='ai-dissect-panel bg-base-100 border-base-300/50 fixed top-0 z-[100] flex h-full flex-col border-l shadow-xl'
       style={{
         ...(uiRtl ? { left: 0 as const } : { right: 0 as const }),
-        width: 'min(440px, 92vw)',
+        width: 'min(480px, 95vw)',
         paddingTop: safeAreaInsets?.top ?? 0,
       }}
     >
@@ -150,7 +166,7 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
 
       {loading && (
         <div className='text-base-content/60 px-4 py-8 text-center text-sm'>
-          {_('正在提取章节正文…')}
+          {_('正在加载章节目录…')}
         </div>
       )}
 
@@ -164,7 +180,7 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
       )}
 
       {!loading && !error && (
-        <div className='flex min-h-0 flex-1 flex-col'>
+        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
           {/* Progress strip */}
           <div className='border-base-300/50 border-b px-4 py-3'>
             <div className='mb-1.5 flex items-center justify-between text-xs'>
@@ -253,10 +269,12 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
             </button>
           </div>
 
+          {rangeError && <div role='alert' className='text-error px-4 py-1 text-xs'>{rangeError}</div>}
+
           {/* Chapter list (virtualized) */}
           <div
             ref={listRef}
-            className='min-h-0 flex-1 overflow-y-auto'
+            className='min-h-32 flex-1 overflow-y-auto'
             onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
           >
             <div style={{ height: totalHeight, position: 'relative' }}>
@@ -297,6 +315,16 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
                     {isAnalyzed && (
                       <span className='text-success shrink-0 text-[10px]'>{_('已分析')}</span>
                     )}
+                    <button
+                      type='button'
+                      className='btn btn-ghost btn-xs shrink-0'
+                      title={_('复制本章')}
+                      aria-label={`复制第 ${index + 1} 项：${chapter.title}`}
+                      disabled={copying}
+                      onClick={(e) => { e.stopPropagation(); void actions.copyChapter(index); }}
+                    >
+                      <AiOutlineCopy size={14} />
+                    </button>
                   </div>
                 );
               })}
@@ -322,7 +350,7 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
             </div>
             {includePrompt && (
               <select
-                value={promptId}
+                value={currentPrompt?.id ?? fallbackPrompt?.id ?? ''}
                 onChange={(e) => {
                   const id = e.target.value;
                   actions.setPromptId(id);
@@ -400,6 +428,8 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
               <span>{_('总计 {{chars}} 字', { chars: stats.totalChars })}</span>
               <span>{_('Token 约 {{tokens}}（估算）', { tokens: stats.estimatedTokens })}</span>
             </div>
+            {previewLoading && <div className='text-base-content/60 text-xs'>正在读取选中正文…</div>}
+            {previewError && <div role='alert' className='text-error text-xs'>{previewError}</div>}
             <textarea
               readOnly
               value={preview}
@@ -410,12 +440,13 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
 
           {/* Actions */}
           <div className='border-base-300/50 grid grid-cols-2 gap-2 border-t px-4 py-3'>
-            <button className='btn btn-primary btn-sm' onClick={() => void actions.copySelected()}>
+            <button className='btn btn-primary btn-sm' disabled={copying || !selectedIndices.length || !!rangeError} onClick={() => void actions.copySelected()}>
               <AiOutlineCopy size={14} />
-              {_('复制选中章节')}
+              {copying ? '正在复制…' : _('复制选中章节')}
             </button>
             <button
               className='btn btn-secondary btn-sm'
+              disabled={copying || !selectedIndices.length || !!rangeError}
               onClick={() => void actions.goNextBatchAndCopy()}
             >
               <AiOutlineRight size={14} />
@@ -433,7 +464,7 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
             >
               {_('取消分析标记')}
             </button>
-            <button className='btn btn-ghost btn-sm col-span-2' onClick={actions.resetProgress}>
+            <button className='btn btn-ghost btn-sm col-span-2' onClick={() => { if (window.confirm('确定清除当前目录的拆书进度？')) actions.resetProgress(); }}>
               {_('重置本书进度')}
             </button>
           </div>
@@ -448,9 +479,10 @@ const AiDissectPanel: React.FC<AiDissectPanelProps> = ({ bookKey }) => {
         </div>
       )}
 
-      {promptDialogOpen && <PromptLibraryDialog onClose={() => setPromptDialogOpen(false)} />}
+      {promptDialogOpen && <PromptLibraryDialog library={promptLibrary} onClose={() => setPromptDialogOpen(false)} />}
     </div>
   );
 };
 
 export default AiDissectPanel;
+

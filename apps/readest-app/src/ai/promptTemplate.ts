@@ -67,7 +67,7 @@ export const joinChapters = (
   includeTitles: boolean,
 ): string => {
   const blocks = chapters
-    .filter((chapter) => (chapter.content ?? '').trim().length > 0)
+    .filter((chapter) => includeTitles ? !!chapter.title.trim() || !!chapter.content.trim() : !!chapter.content.trim())
     .map((chapter) => {
       if (includeTitles) return joinChapterBody(chapter, format);
       return (chapter.content ?? '').trim();
@@ -100,3 +100,4 @@ export const assembleCopyText = (options: AssembleOptions): string => {
   if (!chapterText) return renderedPrompt;
   return `${renderedPrompt}\n\n${chapterText}`;
 };
+

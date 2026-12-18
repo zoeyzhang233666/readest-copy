@@ -179,9 +179,10 @@ export const computeProgressStats = (
 };
 
 const describeRange = (start: number, size: number, total: number): string => {
-  if (total <= 0) return '';
+  if (total <= 0 || start >= total) return '';
   const clampedStart = Math.min(start, total - 1);
   const end = Math.min(clampedStart + size, total);
   const first = clampedStart + 1;
   return first === end ? `${first}` : `${first}-${end}`;
 };
+
