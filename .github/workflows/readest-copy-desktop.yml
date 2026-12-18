@@ -1,44 +1,30 @@
-name: Readest Copy desktop packages
+name: Readest Copy Windows packages
 
 on:
   workflow_dispatch:
   push:
     branches: [main, 'feat/readest-copy-desktop']
     paths:
-      - 'apps/readest-app/src/ai/**'
-      - 'apps/readest-app/src-tauri/**'
-      - '.github/workflows/readest-copy-desktop.yml'
+      - 'apps/readest-app/**'
+      - 'packages/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: readest-copy-desktop-${{ github.head_ref || github.ref }}
+  group: readest-copy-windows-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
   package:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    name: Windows x64
+    runs-on: windows-latest
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-            rust_targets: x86_64-pc-windows-msvc
-            bundle: nsis
-            artifact: Readest-Copy-Windows-x64
-            files: target/**/bundle/nsis/*.exe
-          - name: macOS universal (Apple Silicon + Intel)
-            os: macos-latest
-            target: universal-apple-darwin
-            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundle: dmg
-            artifact: Readest-Copy-macOS-universal
-            files: target/**/bundle/dmg/*.dmg
     env:
       NODE_OPTIONS: '--max-old-space-size=8192'
       CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
@@ -47,8 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - if: runner.os == 'Windows'
-        name: Allow long Cargo paths
+      - name: Allow long Cargo paths
         run: git config --global core.longpaths true
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -62,19 +47,17 @@ jobs:
         run: pnpm exec dotenv -e .env -e .env.test.local -- vitest run --maxWorkers=4 src/__tests__/ai-dissect
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.rust_targets }}
+          targets: x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
-          key: copy-${{ matrix.target }}
+          key: copy-x86_64-pc-windows-msvc
       - name: Build desktop installer (no distribution certificate)
-        env:
-          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
         working-directory: apps/readest-app
-        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
       - name: Upload actual installer
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.files }}
+          name: Readest-Copy-Windows-x64
+          path: target/**/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 30
