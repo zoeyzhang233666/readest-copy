@@ -1,0 +1,49 @@
+name: Readest Copy AI-dissect CI
+
+# Independent, secret-free verification for the AI 拆书 feature added on top
+# of upstream Readest. Runs only the new unit tests (vitest + jsdom) so the
+# fork can verify the feature without upstream signing/cloud secrets.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/readest-app/src/ai/**'
+      - 'apps/readest-app/src/__tests__/ai-dissect/**'
+      - 'apps/readest-app/src/helpers/shortcuts.ts'
+      - 'apps/readest-app/src/app/reader/components/HeaderBar.tsx'
+      - 'apps/readest-app/src/app/reader/components/ReaderContent.tsx'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/readest-app/src/ai/**'
+      - 'apps/readest-app/src/__tests__/ai-dissect/**'
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: AI-dissect unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'true'
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: install dependencies
+        working-directory: apps/readest-app
+        run: pnpm install --frozen-lockfile --prefer-offline && pnpm setup-vendors
+
+      - name: run AI-dissect tests
+        working-directory: apps/readest-app
+        run: pnpm exec dotenv -e .env -e .env.test.local -- vitest run --maxWorkers=4 src/__tests__/ai-dissect

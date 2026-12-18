@@ -160,6 +160,7 @@ describe('getShortcutsForDisplay', () => {
       'Zoom',
       'Window',
       'Notes',
+      'AI Dissect',
     ]);
   });
 

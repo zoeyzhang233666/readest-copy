@@ -89,6 +89,9 @@ vi.mock('@/app/reader/components/NotebookToggler', () => ({
 vi.mock('@/app/reader/components/TranslationToggler', () => ({
   default: () => <button type='button'>translation-toggler</button>,
 }));
+vi.mock('@/ai/AiDissectToggler', () => ({
+  default: () => <button type='button'>ai-dissect-toggler</button>,
+}));
 vi.mock('@/app/reader/components/ViewMenu', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/SyncInfoDialog', () => ({ default: () => null }));
 vi.mock('@/components/WindowButtons', () => ({ default: () => null }));
@@ -164,6 +167,7 @@ describe('HeaderBar button order (#8044)', () => {
     expect(controls(container.querySelector('.header-tools-end'))).toEqual([
       'translation-toggler',
       'notebook-toggler',
+      'ai-dissect-toggler',
       'View Options',
     ]);
   });
