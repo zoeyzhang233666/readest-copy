@@ -1,0 +1,63 @@
+name: Readest Copy Windows packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'feat/readest-copy-desktop']
+    paths:
+      - 'apps/readest-app/**'
+      - 'packages/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readest-copy-windows-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+      NEXT_PUBLIC_APP_PLATFORM: tauri
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Allow long Cargo paths
+        run: git config --global core.longpaths true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter @readest/readest-app setup-vendors
+      - name: Test chapter extraction and copy logic
+        working-directory: apps/readest-app
+        run: pnpm exec dotenv -e .env -e .env.test.local -- vitest run --maxWorkers=4 src/__tests__/ai-dissect
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: copy-x86_64-pc-windows-msvc
+      - name: Build desktop installer (no distribution certificate)
+        working-directory: apps/readest-app
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
+      - name: Upload actual installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Readest-Copy-Windows-x64
+          path: target/**/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30

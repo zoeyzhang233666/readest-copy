@@ -1,0 +1,93 @@
+name: Readest Copy macOS packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Standard hosted runner (try a different label if no runner is assigned)'
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-26-intel
+          - macos-15
+          - macos-26
+  push:
+    branches: [main, 'feat/readest-copy-desktop']
+    paths:
+      - 'apps/readest-app/**'
+      - 'packages/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/readest-copy-macos.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readest-copy-macos-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: macOS universal (Apple Silicon + Intel)
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+      NEXT_PUBLIC_APP_PLATFORM: tauri
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter @readest/readest-app setup-vendors
+      - name: Test chapter extraction and copy logic
+        working-directory: apps/readest-app
+        run: pnpm exec dotenv -e .env -e .env.test.local -- vitest run --maxWorkers=4 src/__tests__/ai-dissect
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: copy-universal-apple-darwin
+          cache-on-failure: true
+      - name: Build desktop installer (ad-hoc signing)
+        id: build
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        working-directory: apps/readest-app
+        run: pnpm tauri build --target universal-apple-darwin --bundles dmg
+      - name: Verify the actual DMG contains both CPU architectures
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg=$(find target/universal-apple-darwin/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          hdiutil verify "$dmg"
+          mount_dir=$(mktemp -d)
+          trap 'hdiutil detach "$mount_dir" >/dev/null 2>&1 || true; rmdir "$mount_dir" 2>/dev/null || true' EXIT
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
+          app="$mount_dir/Readest Copy.app"
+          binary="$app/Contents/MacOS/readest"
+          test -x "$binary"
+          lipo -archs "$binary"
+          lipo "$binary" -verify_arch x86_64 arm64
+          codesign --verify --deep --strict "$app"
+      - name: Upload actual installer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Readest-Copy-macOS-universal
+          path: target/**/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 30
