@@ -252,6 +252,8 @@ describe('progress', () => {
     const stats = computeProgressStats(data, 'hash1', 10);
     expect(stats).toMatchObject({ total: 10, copiedCount: 3, analyzedCount: 2, percent: 20 });
     expect(stats.nextRange).toBe('6-10');
-    expect(computeProgressStats(data, 'hash1', 5).copiedCount).toBe(1);
+    // Indices past the real chapter count are ignored.
+    const outOfRange = markCopied(loadProgress(s), 'hash2', [0, 99]);
+    expect(computeProgressStats(outOfRange, 'hash2', 5).copiedCount).toBe(1);
   });
 });
