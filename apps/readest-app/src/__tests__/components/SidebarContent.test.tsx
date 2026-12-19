@@ -84,6 +84,33 @@ describe('SidebarContent tab transitions', () => {
     vi.useRealTimers();
   });
 
+  test('shows copy controls beside the unchanged tabs and returns to the original navigation tabs in one click', () => {
+    const close = vi.fn();
+    const { rerender } = render(
+      <SidebarContent
+        bookDoc={{ toc: [] } as never}
+        sideBarBookKey='book-1'
+        copyControls={<button type='button'>复制本章</button>}
+        copyPanel={<div>批量复制内容</div>}
+        onCloseCopyPanel={close}
+      />,
+    );
+    expect(screen.getByText('批量复制内容')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '复制本章' })).toBeTruthy();
+    expect(screen.queryByText('toc content')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+    expect(close).toHaveBeenCalledOnce();
+    rerender(
+      <SidebarContent
+        bookDoc={{ toc: [] } as never}
+        sideBarBookKey='book-1'
+        copyControls={<button type='button'>复制本章</button>}
+      />,
+    );
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByText('annotation content')).toBeTruthy();
+  });
+
   test('keeps the old tab faded until the delayed swap is persisted', () => {
     const { container } = render(
       <SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />,

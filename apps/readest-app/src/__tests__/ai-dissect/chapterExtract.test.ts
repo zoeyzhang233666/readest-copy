@@ -3,6 +3,7 @@ import {
   createChapterIndex,
   extractChapters,
   extractSectionRange,
+  resolveCurrentChapter,
   type BookDocLike,
 } from '@/ai/chapterExtract';
 import { domToPlainText, htmlToPlainText } from '@/ai/copyFormat';
@@ -176,4 +177,64 @@ it('indexes a long novel before opening any chapter documents', async () => {
   expect(await index.chapters[99]!.read()).toBe('Body 100');
   expect(await index.chapters[99]!.read()).toBe('Body 100');
   expect(reads).toBe(1);
+});
+
+describe('one-click current chapter resolution', () => {
+  it('uses the actual reading position for shared XHTML, even when the TOC href is file-only', async () => {
+    const doc = makeDocument(
+      '<h1 id="one">第一章</h1><p>甲</p><h1 id="two">第二章</h1><p id="reading">乙</p>',
+    );
+    const book = makeBook(
+      [{ id: 'file', document: doc }],
+      [
+        { label: '第一章', href: 'file#one' },
+        { label: '第二章', href: 'file#two' },
+      ],
+    );
+    const { chapters } = await createChapterIndex(book);
+    const range = doc.createRange();
+    range.selectNodeContents(doc.getElementById('reading')!);
+    range.collapse(true);
+    expect(resolveCurrentChapter(chapters, book, { index: 0, sectionHref: 'file', range })).toBe(1);
+  });
+
+  it('resolves continuation files to their chapter rather than the nearest TOC file', async () => {
+    const book = makeBook(
+      ['a', 'b', 'c'].map((id) => ({ id, document: makeDocument('<p>正文</p>') })),
+      [
+        { label: '第一章', href: 'a' },
+        { label: '第二章', href: 'c' },
+      ],
+    );
+    const { chapters } = await createChapterIndex(book);
+    expect(resolveCurrentChapter(chapters, book, { index: 1, sectionHref: 'a' })).toBe(0);
+    expect(resolveCurrentChapter(chapters, book, { index: 2, sectionHref: 'c' })).toBe(1);
+  });
+
+  it('handles a book without a TOC, and refuses ambiguous positions without anchors', async () => {
+    const doc = makeDocument('<h1 id="a">甲</h1><p>甲</p><h1 id="b">乙</h1><p>乙</p>');
+    const noToc = makeBook(
+      [
+        { id: 'file', document: doc },
+        { id: 'other', document: doc },
+      ],
+      [],
+    );
+    const index = await createChapterIndex(noToc);
+    expect(resolveCurrentChapter(index.chapters, noToc, { index: 1 })).toBe(1);
+    const shared = makeBook(
+      [{ id: 'file', document: doc }],
+      [
+        { label: '甲', href: 'file#a' },
+        { label: '乙', href: 'file#b' },
+      ],
+    );
+    const sharedIndex = await createChapterIndex(shared);
+    expect(
+      resolveCurrentChapter(sharedIndex.chapters, shared, { index: 0, sectionHref: 'file' }),
+    ).toBe(-1);
+    expect(
+      resolveCurrentChapter(sharedIndex.chapters, shared, { index: 0, sectionHref: 'file#b' }),
+    ).toBe(1);
+  });
 });

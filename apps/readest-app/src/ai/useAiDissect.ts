@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBookData } from '@/store/bookDataStore';
-import { useBookProgress } from '@/store/readerProgressStore';
+import { getBookProgress as getReaderProgress } from '@/store/readerProgressStore';
 import { writeTextToClipboard } from '@/utils/clipboard';
 import { eventDispatcher } from '@/utils/event';
-import { createChapterIndex, type ChapterIndexEntry } from './chapterExtract';
+import {
+  createChapterIndex,
+  resolveCurrentChapter,
+  type ChapterIndexEntry,
+} from './chapterExtract';
+import { usePromptLibrary } from './usePromptLibrary';
 import { getFullBookText } from './bookAdapter';
 import { type reSplitChapters, validateCustomChapterRegex } from './customToc';
 import { formatChapterRange, parseChapterRange } from './chapterRange';
@@ -44,10 +49,9 @@ const rangeLabel = (indices: number[]) => formatChapterRange(indices.map((i) => 
 const windowIndices = (start: number, size: number, total: number) =>
   Array.from({ length: Math.max(0, Math.min(size, total - start)) }, (_, i) => start + i);
 
-export const useAiDissect = (bookKey: string | null) => {
+export const useAiDissect = (bookKey: string | null, panelOpen = false) => {
   const bookData = useBookData(bookKey ?? '');
   const bookDoc = bookData?.bookDoc;
-  const currentProgress = useBookProgress(bookKey ?? null);
   const originalHash = (bookKey ?? '').split('-')[0] ?? '';
   const rawTitle = bookData?.book?.title ?? bookDoc?.metadata?.title;
   const bookName = typeof rawTitle === 'string' ? rawTitle : '';
@@ -61,7 +65,9 @@ export const useAiDissect = (bookKey: string | null) => {
   const bookHash = customMode
     ? `${originalHash}:custom:${customPattern}`
     : `${originalHash}:toc-v2`;
-  const [loading, setLoading] = useState(true);
+  const [indexLoading, setLoading] = useState(true);
+  const [loadedDoc, setLoadedDoc] = useState<typeof bookDoc>();
+  const loading = indexLoading || loadedDoc !== bookDoc;
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
@@ -72,11 +78,17 @@ export const useAiDissect = (bookKey: string | null) => {
   const initial = useMemo(readPreferences, []);
   const [includePrompt, setIncludePrompt] = useState(initial.includePrompt);
   const [promptId, setPromptId] = useState(initial.promptId);
-  const [promptBody, setPromptBody] = useState('');
+  const promptLibrary = usePromptLibrary();
+  const currentPrompt =
+    promptLibrary.items.find((item) => item.id === promptId) ??
+    promptLibrary.defaultPrompt ??
+    promptLibrary.items[0];
+  const promptBody = currentPrompt?.content ?? '';
   const [includeTitles, setIncludeTitles] = useState(initial.includeTitles);
   const [format, setFormat] = useState<'plain' | 'markdown'>(initial.format);
   const [progress, setProgress] = useState(() => loadProgress(progressStorage));
   const [blocks, setBlocks] = useState<ChapterBlock[]>([]);
+  const [previewEnabled, setPreviewEnabled] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
   const [copying, setCopying] = useState(false);
@@ -97,6 +109,7 @@ export const useAiDissect = (bookKey: string | null) => {
   useEffect(() => {
     const version = ++generation.current;
     setLoading(true);
+    setLoadedDoc(undefined);
     setOriginal([]);
     setCustom(null);
     setCustomPattern('');
@@ -105,19 +118,21 @@ export const useAiDissect = (bookKey: string | null) => {
     setSelected([]);
     if (!bookDoc) {
       setLoading(false);
-      setError('书籍尚未加载，请稍后重新打开拆书面板');
+      setError('书籍尚未加载，请稍后重试');
       return;
     }
     void createChapterIndex(bookDoc)
       .then((index) => {
         if (generation.current !== version) return;
         setOriginal(index.chapters);
+        setLoadedDoc(bookDoc);
         setWarnings(index.warnings.map((w) => w.message));
         setLoading(false);
       })
       .catch((err: unknown) => {
         if (generation.current !== version) return;
         setError(String(err));
+        setLoadedDoc(bookDoc);
         setLoading(false);
       });
     return () => {
@@ -153,8 +168,11 @@ export const useAiDissect = (bookKey: string | null) => {
     const start = Math.min(saved.nextBatchStart ?? 0, chapters.length);
     setBatchSize(size);
     setBatchStart(start);
-    selectOnly(windowIndices(start, size, chapters.length));
-  }, [chapters, bookHash, selectOnly]);
+    // The first click must never accidentally copy the saved ten-chapter batch.
+    setSelected([]);
+    setRangeInput('');
+    setRangeError('');
+  }, [chapters, bookHash]);
 
   const saveBatchSettings = useCallback(
     (size: number, start: number) => {
@@ -185,11 +203,15 @@ export const useAiDissect = (bookKey: string | null) => {
   );
 
   useEffect(() => {
+    if (!panelOpen) setPreviewEnabled(false);
+  }, [panelOpen]);
+
+  useEffect(() => {
     let cancelled = false;
     setBlocks([]);
     setPreviewError('');
-    setPreviewLoading(selectedIndices.length > 0);
-    if (selectedIndices.length) {
+    setPreviewLoading(panelOpen && previewEnabled && selectedIndices.length > 0);
+    if (panelOpen && previewEnabled && selectedIndices.length) {
       // Defer while the range field is being typed; copy always reads the
       // exact current selection independently of the preview.
       const timer = window.setTimeout(() => {
@@ -212,7 +234,7 @@ export const useAiDissect = (bookKey: string | null) => {
     return () => {
       cancelled = true;
     };
-  }, [readBlocks, selectedIndices]);
+  }, [readBlocks, selectedIndices, panelOpen, previewEnabled]);
 
   const assemble = useCallback(
     (items: ChapterBlock[], indices: number[]) =>
@@ -252,6 +274,11 @@ export const useAiDissect = (bookKey: string | null) => {
   const updateRange = useCallback(
     (value: string) => {
       setRangeInput(value);
+      if (!value.trim()) {
+        setRangeError('');
+        setSelected([]);
+        return;
+      }
       const result = parseChapterRange(value, chapters.length);
       setRangeError(result.error ?? '');
       setSelected(result.indices);
@@ -343,25 +370,18 @@ export const useAiDissect = (bookKey: string | null) => {
   };
 
   const copyCurrentChapter = async () => {
-    const href = currentProgress?.sectionHref;
-    if (!href || customMode || !bookDoc) {
-      toast('无法定位当前章节，请在目录中复制', 'warning');
+    if (loading || !bookDoc) {
+      toast('正在加载章节，请稍候', 'info');
       return false;
     }
-    const exact = chapters.findIndex((chapter) => chapter.href === href);
-    // An exact file-only match can still be ambiguous when the file contains
-    // several chapters. Do not guess which chapter the reader is viewing.
-    try {
-      const [sectionId, fragment] = bookDoc.splitTOCHref(href);
-      const matches = chapters
-        .map((c, i) => ({ c, i }))
-        .filter(({ c }) => c.href && bookDoc.splitTOCHref(c.href)[0] === sectionId);
-      if (exact >= 0 && (fragment || matches.length === 1)) return doCopy([exact]);
-      if (matches.length === 1) return doCopy([matches[0]!.i]);
-    } catch {
-      /* explicit fallback below */
+    if (customMode) {
+      toast('自定义识别的章节请在列表中复制，或恢复原目录后复制当前章', 'warning');
+      return false;
     }
-    toast('当前页无法唯一确定章节，请在目录中复制', 'warning');
+    // Read at click time, not from a stale page preview or a batch selection.
+    const index = resolveCurrentChapter(chapters, bookDoc, getReaderProgress(bookKey));
+    if (index >= 0) return doCopy([index]);
+    toast('当前页无法唯一确定章节，请在章节列表中复制', 'warning');
     return false;
   };
 
@@ -419,6 +439,8 @@ export const useAiDissect = (bookKey: string | null) => {
   };
 
   return {
+    promptLibrary,
+    currentPrompt,
     state: {
       chapters,
       loading,
@@ -440,6 +462,7 @@ export const useAiDissect = (bookKey: string | null) => {
       copying,
       previewError,
       previewLoading,
+      previewEnabled,
     },
     actions: {
       setRangeInput: updateRange,
@@ -467,7 +490,7 @@ export const useAiDissect = (bookKey: string | null) => {
       goNextBatchAndCopy,
       setIncludePrompt,
       setPromptId,
-      setPromptBody,
+      setPreviewEnabled,
       setIncludeTitles,
       setFormat,
       reRecognize,

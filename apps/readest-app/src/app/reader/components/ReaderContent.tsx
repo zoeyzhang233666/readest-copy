@@ -50,8 +50,6 @@ import useBookShortcuts from '../hooks/useBookShortcuts';
 import Spinner from '@/components/Spinner';
 import SideBar from './sidebar/SideBar';
 import Notebook from './notebook/Notebook';
-import AiDissectPanel from '@/ai/AiDissectPanel';
-import { useAiDissectStore } from '@/ai/aiDissectStore';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
 import BooksGrid from './BooksGrid';
 import SettingsDialog from '@/components/settings/SettingsDialog';
@@ -89,7 +87,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const { getView, setBookKeys, getViewSettings } = useReaderStore();
   const { initViewState, getViewState, clearViewState } = useReaderStore();
   const { isSettingsDialogOpen, settingsDialogBookKey } = useSettingsStore();
-  const { isAiPanelVisible, aiPanelBookKey } = useAiDissectStore();
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
   const [audiobookBookKey, setAudiobookBookKey] = useState<string | null>(null);
   const [hardcoverLinkBookKey, setHardcoverLinkBookKey] = useState<string | null>(null);
@@ -525,9 +522,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
         <NeoDBLinkDialog bookKey={neodbLinkBookKey} onClose={() => setNeoDBLinkBookKey(null)} />
       )}
       <Notebook />
-      {isAiPanelVisible && aiPanelBookKey && (
-        <AiDissectPanel key={aiPanelBookKey} bookKey={aiPanelBookKey} />
-      )}
       <LocalSendManager />
       {showDetailsBook && (
         <BookDetailModal

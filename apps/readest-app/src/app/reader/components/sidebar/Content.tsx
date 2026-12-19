@@ -17,7 +17,10 @@ import ChatHistoryView from './ChatHistoryView';
 const SidebarContent: React.FC<{
   bookDoc: BookDoc;
   sideBarBookKey: string;
-}> = ({ bookDoc, sideBarBookKey }) => {
+  copyPanel?: React.ReactNode;
+  copyControls?: React.ReactNode;
+  onCloseCopyPanel?: () => void;
+}> = ({ bookDoc, sideBarBookKey, copyPanel, copyControls, onCloseCopyPanel }) => {
   const { setHoveredBookKey } = useReaderStore();
   const { setSideBarVisible, setSearchBarVisible } = useSidebarStore();
   const getConfig = useBookDataStore((s) => s.getConfig);
@@ -55,6 +58,10 @@ const SidebarContent: React.FC<{
   }, [aiEnabled, activeTab, targetTab]);
 
   const handleTabChange = (tab: string) => {
+    if (copyPanel) {
+      onCloseCopyPanel?.();
+      if (activeTab === tab) return;
+    }
     if (activeTab === tab) {
       if (isMobile) {
         setHoveredBookKey(sideBarBookKey);
@@ -90,7 +97,9 @@ const SidebarContent: React.FC<{
           'font-sans text-base font-normal sm:text-sm',
         )}
       >
-        {targetTab === 'history' ? (
+        {copyPanel ? (
+          copyPanel
+        ) : targetTab === 'history' ? (
           <ChatHistoryView bookKey={sideBarBookKey} />
         ) : (
           <OverlayScrollbarsComponent
@@ -135,7 +144,8 @@ const SidebarContent: React.FC<{
           }
         }
       >
-        <TabNavigation activeTab={activeTab} onTabChange={handleTabChange} />
+        {copyControls}
+        <TabNavigation activeTab={copyPanel ? '' : activeTab} onTabChange={handleTabChange} />
       </div>
     </>
   );

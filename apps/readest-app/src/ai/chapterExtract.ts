@@ -41,6 +41,8 @@ interface Anchor {
 export interface ChapterIndexEntry {
   title: string;
   href?: string;
+  startSection?: number;
+  startFragment?: string;
   read: () => Promise<string>;
 }
 export interface ChapterIndex {
@@ -281,6 +283,8 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
     (anchor, i): ChapterIndexEntry => ({
       title: anchor.label,
       href: anchor.href,
+      startSection: anchor.section,
+      startFragment: anchor.fragment,
       read: async () => {
         const hit = cache.get(i);
         if (hit !== undefined) {
@@ -306,6 +310,68 @@ export const createChapterIndex = async (bookDoc: BookDocLike): Promise<ChapterI
     }),
   );
   return { chapters, warnings };
+};
+
+/** Locate the chapter containing the reader's actual spine position. */
+export const resolveCurrentChapter = (
+  chapters: ChapterIndexEntry[],
+  bookDoc: BookDocLike,
+  position: { index?: number; sectionHref?: string; range?: Range | null } | null,
+): number => {
+  if (!position) return chapters.length === 1 ? 0 : -1;
+  const { range, sectionHref } = position;
+  const sections = bookDoc.sections ?? [];
+  let spine = position.index;
+  if (spine === undefined || spine < 0 || spine >= sections.length) {
+    try {
+      const id = String(bookDoc.splitTOCHref(sectionHref ?? '')[0]);
+      spine = sections.findIndex((section) => String(section.id) === id || section.href === id);
+    } catch {
+      return -1;
+    }
+  }
+  if (spine < 0 || spine >= sections.length) return -1;
+
+  let previous = -1;
+  const same: number[] = [];
+  for (const [i, chapter] of chapters.entries()) {
+    if (chapter.startSection === undefined) continue;
+    if (chapter.startSection < spine) previous = i;
+    if (chapter.startSection === spine) same.push(i);
+  }
+  if (!same.length) return previous;
+
+  // The live reader range resolves multiple headings in one XHTML and the
+  // prefix before a chapter's first anchor without guessing from file hrefs.
+  const doc = range?.startContainer.ownerDocument;
+  if (range && doc) {
+    try {
+      let current = previous;
+      for (const i of same) {
+        const chapter = chapters[i]!;
+        if (!chapter.startFragment) {
+          current = i;
+          continue;
+        }
+        const anchor = findElementByIdOrName(doc, chapter.startFragment);
+        if (!anchor) throw new Error('unavailable anchor in reader document');
+        const boundary = doc.createRange();
+        boundary.setStartBefore(anchor);
+        boundary.collapse(true);
+        if (range.compareBoundaryPoints(0, boundary) >= 0) current = i;
+        else break;
+      }
+      return current;
+    } catch {
+      // Some rendered documents rewrite anchors; use the exact TOC link below.
+    }
+  }
+
+  const exact = same.find((i) => chapters[i]!.href && chapters[i]!.href === sectionHref);
+  if (exact !== undefined && (chapters[exact]!.startFragment || same.length === 1)) return exact;
+  if (same.length === 1 && !chapters[same[0]!]!.startFragment) return same[0]!;
+  // No position or unambiguous TOC link: never copy a potentially wrong chapter.
+  return -1;
 };
 
 /** Eager compatibility helper for tests; the UI uses createChapterIndex. */
