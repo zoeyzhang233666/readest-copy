@@ -7,6 +7,7 @@ import { eventDispatcher } from '@/utils/event';
 
 const h = vi.hoisted(() => ({
   actions: null as null | Record<string, () => boolean>,
+  copyCurrentChapter: vi.fn(),
   clearSearch: vi.fn(),
   clearViewSearch: vi.fn(),
   setSearchBarVisible: vi.fn(),
@@ -23,6 +24,15 @@ const h = vi.hoisted(() => ({
     searchTerm: string;
     searchResults: unknown[] | null;
   },
+}));
+
+// The copy controller has its own hook tests. Keep these sidebar tests focused
+// on wiring shortcuts, without loading a real EPUB or a native clipboard.
+vi.mock('@/ai/useAiDissect', () => ({
+  useAiDissect: () => ({
+    state: { loading: false, error: null, chapters: [{}], copying: false, includePrompt: false },
+    actions: { copyCurrentChapter: h.copyCurrentChapter },
+  }),
 }));
 
 vi.mock('@/hooks/useShortcuts', () => ({
@@ -137,6 +147,14 @@ describe('SideBar Escape shortcut', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  test('copies the current chapter from the shortcut without opening the sidebar', () => {
+    h.sidebarHook.isSideBarVisible = false;
+    render(<SideBar />);
+    expect(h.actions?.['onAiCopyCurrentChapter']?.()).toBe(true);
+    expect(h.copyCurrentChapter).toHaveBeenCalledOnce();
+    expect(h.setSideBarVisible).not.toHaveBeenCalled();
   });
 
   test.each([false, true])('closes an empty search bar before a pinned=%s sidebar', (pinned) => {

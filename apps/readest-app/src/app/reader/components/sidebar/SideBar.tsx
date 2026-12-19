@@ -17,6 +17,10 @@ import { usePanelResize } from '@/hooks/usePanelResize';
 import { useThemeStore } from '@/store/themeStore';
 import { Overlay } from '@/components/Overlay';
 import useShortcuts from '@/hooks/useShortcuts';
+import { useAiDissectStore } from '@/ai/aiDissectStore';
+import { useAiDissect } from '@/ai/useAiDissect';
+import AiDissectPanel from '@/ai/AiDissectPanel';
+import ChapterCopyControls from '@/ai/ChapterCopyControls';
 import SidebarHeader from './Header';
 import SidebarContent from './Content';
 import BookCard from './BookCard';
@@ -66,11 +70,43 @@ const SideBar = ({}) => {
     isMobile ? false : settings.globalReadSettings.isSideBarPinned,
   );
 
+  const { isAiPanelVisible, aiPanelBookKey, setAiPanelVisible, setAiPanelBookKey } =
+    useAiDissectStore();
+  const copyPanelOpen = isSideBarVisible && isAiPanelVisible && aiPanelBookKey === sideBarBookKey;
+  const copy = useAiDissect(sideBarBookKey, copyPanelOpen);
+  const { actions: copyActions, state: copyState, currentPrompt } = copy;
+
+  const closeCopyPanel = useCallback(() => {
+    setAiPanelVisible(false);
+  }, [setAiPanelVisible]);
+
+  const toggleCopyPanel = useCallback(() => {
+    if (!sideBarBookKey) return false;
+    if (copyPanelOpen) {
+      closeCopyPanel();
+    } else {
+      setSideBarVisible(true);
+      setSearchBarVisible(false);
+      setAiPanelBookKey(sideBarBookKey);
+      setAiPanelVisible(true);
+    }
+    return true;
+  }, [
+    sideBarBookKey,
+    copyPanelOpen,
+    closeCopyPanel,
+    setSideBarVisible,
+    setSearchBarVisible,
+    setAiPanelBookKey,
+    setAiPanelVisible,
+  ]);
+
   const onSearchEvent = async (event: CustomEvent) => {
     const { term, bookKey } = event.detail;
     setSideBarVisible(true);
     setSideBarBookKey(bookKey);
     setSearchBarVisible(true);
+    setAiPanelVisible(false);
     if (term !== undefined && term !== null) {
       setSearchTerm(bookKey, term);
     }
@@ -156,6 +192,7 @@ const SideBar = ({}) => {
     if (isSearchBarVisible) {
       handleHideSearchBar();
     } else {
+      closeCopyPanel();
       setSearchBarVisible(true);
     }
   };
@@ -200,16 +237,57 @@ const SideBar = ({}) => {
       handleHideSearchBar();
       return true;
     }
+    if (copyPanelOpen) {
+      closeCopyPanel();
+      return true;
+    }
     if (!isSideBarVisible) return false;
     if (isSideBarPinned) return false;
     setSideBarVisible(false);
     return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sideBarBookKey, isSearchBarVisible, isSideBarPinned, isSideBarVisible]);
-
-  useShortcuts({ onShowSearchBar: handleShowSearchBar, onEscape: handleHideSideBar }, [
-    handleHideSideBar,
+  }, [
+    sideBarBookKey,
+    isSearchBarVisible,
+    isSideBarPinned,
+    isSideBarVisible,
+    copyPanelOpen,
+    closeCopyPanel,
   ]);
+
+  useShortcuts(
+    {
+      onShowSearchBar: handleShowSearchBar,
+      onEscape: handleHideSideBar,
+      onToggleAiDissect: toggleCopyPanel,
+      onAiCopyCurrentChapter: () => {
+        if (!sideBarBookKey) return false;
+        void copyActions.copyCurrentChapter();
+        return true;
+      },
+      onAiCopySelectedChapters: () => {
+        if (!copyPanelOpen) return false;
+        void copyActions.copySelected();
+        return true;
+      },
+      onAiCopyAndNextBatch: () => {
+        if (!copyPanelOpen) return false;
+        void copyActions.goNextBatchAndCopy();
+        return true;
+      },
+      onAiPreviousBatch: () => {
+        if (!copyPanelOpen) return false;
+        copyActions.goPrevBatch();
+        return true;
+      },
+      onAiNextBatch: () => {
+        if (!copyPanelOpen) return false;
+        copyActions.goNextBatch();
+        return true;
+      },
+    },
+    [handleHideSideBar, toggleCopyPanel, copyActions, copyPanelOpen, sideBarBookKey],
+  );
 
   const handleSearchResultClick = (cfi: string) => {
     onNavigateEvent();
@@ -232,6 +310,23 @@ const SideBar = ({}) => {
   // On the annotations tab the header search icon drives the annotation
   // search in the toolbar instead of the in-book text search.
   const isAnnotationsTab = bookConfig?.viewSettings?.sideBarTab === 'annotations';
+
+  const copyControls = (compact = false) => (
+    <ChapterCopyControls
+      compact={compact}
+      disabled={copyState.loading || !!copyState.error || copyState.chapters.length === 0}
+      copying={copyState.copying}
+      includePrompt={copyState.includePrompt}
+      promptName={currentPrompt?.name}
+      open={copyPanelOpen}
+      onCopy={() => void copyActions.copyCurrentChapter()}
+      onTogglePanel={toggleCopyPanel}
+      onTogglePrompt={(enabled) => {
+        copyActions.setIncludePrompt(enabled);
+        if (enabled && !currentPrompt && !copyPanelOpen) toggleCopyPanel();
+      }}
+    />
+  );
 
   return isSideBarVisible ? (
     <>
@@ -347,16 +442,34 @@ const SideBar = ({}) => {
           )}
         </div>
         {isSearchBarVisible && !isAnnotationsTab && searchResults && searchTerm ? (
-          <SearchResults
-            bookKey={sideBarBookKey!}
-            results={searchResults}
-            onSelectResult={handleSearchResultClick}
-          />
+          <>
+            <SearchResults
+              bookKey={sideBarBookKey!}
+              results={searchResults}
+              onSelectResult={handleSearchResultClick}
+            />
+            {copyControls()}
+          </>
         ) : (
-          <SidebarContent bookDoc={bookDoc} sideBarBookKey={sideBarBookKey!} />
+          <SidebarContent
+            bookDoc={bookDoc}
+            sideBarBookKey={sideBarBookKey!}
+            copyControls={copyControls()}
+            copyPanel={
+              copyPanelOpen ? (
+                <AiDissectPanel key={sideBarBookKey} controller={copy} onClose={closeCopyPanel} />
+              ) : undefined
+            }
+            onCloseCopyPanel={closeCopyPanel}
+          />
         )}
       </div>
     </>
+  ) : !isMobile && !appService?.isMobile ? (
+    // The desktop quick action stays accessible even when reader chrome is hidden.
+    <div className='fixed bottom-16 start-2 z-30' dir={uiRtl ? 'rtl' : 'ltr'}>
+      {copyControls(true)}
+    </div>
   ) : null;
 };
 
